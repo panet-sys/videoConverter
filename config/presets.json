@@ -1,0 +1,121 @@
+{
+  "version": "1.0",
+  "default_presets": {
+    "軽量化": {
+      "description": "軽量化 (640x360, 500kbps, 中品質)",
+      "size": "640x360",
+      "bitrate": 500,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "category": "軽量"
+    },
+    "標準軽量": {
+      "description": "標準軽量 (854x480, 750kbps, 中品質)",
+      "size": "854x480",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "category": "標準"
+    },
+    "標準": {
+      "description": "標準 (1280x720, 1000kbps, 中品質)",
+      "size": "1280x720",
+      "bitrate": 1000,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "category": "標準"
+    },
+    "高品質": {
+      "description": "高品質 (1280x720, 1500kbps, 高品質)",
+      "size": "1280x720",
+      "bitrate": 1500,
+      "quality": "高 (CRF 15)",
+      "format": "WebM",
+      "audio_bitrate": "160",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "category": "高品質"
+    },
+    "YouTube用": {
+      "description": "YouTube用 (1280x720, 2000kbps, 高品質)",
+      "size": "1280x720",
+      "bitrate": 2000,
+      "quality": "高 (CRF 15)",
+      "format": "MP4",
+      "audio_bitrate": "192",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "category": "配信"
+    },
+    "モバイル用": {
+      "description": "モバイル用 (640x360, 400kbps, 低品質)",
+      "size": "640x360",
+      "bitrate": 400,
+      "quality": "低 (CRF 35)",
+      "format": "MP4",
+      "audio_bitrate": "96",
+      "audio_channels": "モノラル",
+      "keep_aspect": true,
+      "category": "モバイル"
+    }
+  },
+  "user_presets": {
+    "HLS mid": {
+      "category": "HLS",
+      "size": "1280x720",
+      "bitrate": 1000,
+      "quality": "中 (CRF 25)",
+      "format": "HLS",
+      "audio_bitrate": "128",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "description": "HLS (1280x720, 中品質)"
+    },
+    "HLS low": {
+      "category": "HLS",
+      "size": "854x480",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "HLS",
+      "audio_bitrate": "96",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "description": "HLS (854x480, 中品質)"
+    },
+    "Web配信WebM": {
+      "category": "ユーザー",
+      "size": "1280x720",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "96",
+      "audio_channels": "モノラル",
+      "keep_aspect": true,
+      "description": "ユーザー定義: Web配信WebM"
+    },
+    "Web配信 MP4": {
+      "category": "ユーザー",
+      "size": "1280x720",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "MP4",
+      "audio_bitrate": "96",
+      "audio_channels": "モノラル",
+      "keep_aspect": true,
+      "description": "ユーザー定義: Web配信MP4"
+    }
+  },
+  "metadata": {
+    "created": "2025-05-31",
+    "description": "動画変換ツール プリセット設定ファイル"
+  }
+}

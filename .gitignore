@@ -1,0 +1,67 @@
+# ログファイル
+config/logs/
+conversion_log.txt
+
+# バックアップファイル
+config/*_backup.json
+config/*_clean.json
+
+# 一時ファイル
+*.tmp
+*.temp
+*.log
+
+# Pythonキャッシュ
+__pycache__
+
+# 出力ファイル（オプション - 必要に応じてコメントアウト）
+# output/
+
+# 入力ファイル（オプション - 必要に応じてコメントアウト）
+# input/
+
+# OS固有ファイル
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ビルド関連
+build/
+dist/
+*.spec
+*.egg-info/
+
+# パッケージング関連
+VideoConverter-v*/
+*.zip
+
+# PyInstaller関連
+*.manifest
+*.exe
+venv/
+.env
+
+# Python埋め込み版（ポータブル版）
+python-portable/
+get-pip.py
+python-embed.zip
+
+# IDE関連
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# FFmpegバイナリ（大きいファイルのため除外推奨）
+tools/ffmpeg/
+tools/*.exe
+tools/*.dll
+tools/doc/
+
+# 開発用ファイル
+# *.bat.bak
+fix-whitespace.ps1
+
+# GitHub用除外（リリース時）
+# MANUAL_SETUP.md
+# DEVELOPER.md
