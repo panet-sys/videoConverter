@@ -6,10 +6,12 @@ import subprocess
 import threading
 import traceback
 import re
+import platform
 
 from .ffmpeg_manager import FFmpegManager
 from ..utils.config import FFMPEG_EXE
 from ..utils.logger import logger
+from ..utils.scaling_config import scaling_config
 
 
 class VideoConverter:
@@ -67,16 +69,44 @@ class VideoConverter:
 
                 logger.log_conversion(f"FFmpegコマンド: {command}")
 
+                # NNEDIスケーリング使用時は作業ディレクトリを変更
+                original_cwd = None
+                if "nnedi=" in command and "weights=" in command:
+                    from ..utils.config import get_resource_path
+                    tools_dir = get_resource_path("tools")
+                    if os.path.exists(tools_dir):
+                        original_cwd = os.getcwd()
+                        os.chdir(tools_dir)
+                        logger.log_conversion(f"NNEDI処理のため作業ディレクトリを変更: {tools_dir}")
+
                 # 変換実行
-                process = subprocess.Popen(
-                    command,
-                    shell=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    universal_newlines=True,
-                    encoding='utf-8',
-                    errors='replace'
-                )
+                # プラットフォーム別でウィンドウ非表示設定
+                startupinfo = None
+                creation_flags = 0
+                if platform.system() == "Windows":
+                    # Windowsでコンソールウィンドウを非表示
+                    startupinfo = subprocess.STARTUPINFO()
+                    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    startupinfo.wShowWindow = subprocess.SW_HIDE
+                    creation_flags = subprocess.CREATE_NO_WINDOW
+                
+                try:
+                    process = subprocess.Popen(
+                        command,
+                        shell=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        universal_newlines=True,
+                        encoding='utf-8',
+                        errors='replace',
+                        startupinfo=startupinfo,
+                        creationflags=creation_flags
+                    )
+                finally:
+                    # 作業ディレクトリを元に戻す
+                    if original_cwd:
+                        os.chdir(original_cwd)
+                        logger.log_conversion(f"作業ディレクトリを復元: {original_cwd}")
 
                 # 現在のプロセスを保存
                 VideoConverter._current_process = process
@@ -129,6 +159,83 @@ class VideoConverter:
         return convert_thread
 
     @staticmethod
+    def _add_nnedi_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode):
+        """NNEDI高品質スケーリングフィルターを追加"""
+        # NNEDI重みファイルのパスを取得
+        from ..utils.config import get_resource_path
+        import os
+        
+        weights_path = get_resource_path("tools/nnedi3_weights.bin")
+        
+        # 重みファイルが存在しない場合は標準スケーリングにフォールバック
+        if not os.path.exists(weights_path):
+            logger.log_conversion("NNEDI重みファイルが見つかりません。標準スケーリングを使用します。")
+            logger.log_conversion(f"探索パス: {weights_path}")
+            # 標準の高品質スケーリングにフォールバック
+            scale_flags = "flags=lanczos"
+            if keep_aspect:
+                if scaling_mode == "crop":
+                    # 確実にクロップする（シンプル方式）
+                    aspect_ratio = width / height
+                    video_filters.append(f"scale='if(gt(a,{aspect_ratio}),{width},-1)':'if(gt(a,{aspect_ratio}),-1,{height})':force_original_aspect_ratio=increase:{scale_flags}")
+                    video_filters.append(f"crop={width}:{height}")
+                else:
+                    video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
+                    video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+            else:
+                video_filters.append(f"scale={width}:{height}:{scale_flags}")
+            return
+        
+        # NNEDI重みファイルのファイル名のみを使用（作業ディレクトリ方式）
+        weights_filename = os.path.basename(weights_path)
+        nnedi_params = f"weights='{weights_filename}':nsize=s32x4:nns=n32:qual=slow"
+        
+        logger.log_conversion(f"NNEDI重みファイル使用: {weights_path}")
+        logger.log_conversion(f"NNEDIパラメータ: {nnedi_params}")
+        
+        if keep_aspect:
+            if scaling_mode == "crop":
+                # NNEDI + 確実にクロップする（シンプル方式）
+                video_filters.append(f"nnedi={nnedi_params}")
+                video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos")
+                video_filters.append(f"crop={width}:{height}")
+            else:
+                # NNEDI + アスペクト比維持パッド
+                video_filters.append(f"nnedi={nnedi_params}")
+                video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:flags=lanczos")
+                video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+        else:
+            # NNEDI + アスペクト比無視
+            video_filters.append(f"nnedi={nnedi_params}")
+            video_filters.append(f"scale={width}:{height}:flags=lanczos")
+
+    @staticmethod 
+    def _add_two_stage_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode):
+        """二段階高品質スケーリングフィルターを追加"""
+        # 目標解像度の2倍でオーバーサンプリング
+        stage1_width = width * 2
+        stage1_height = height * 2
+        
+        if keep_aspect:
+            if scaling_mode == "crop":
+                # 確実にクロップする二段階スケーリング（シンプル方式）
+                # 第1段階：大きめにスケール
+                video_filters.append(f"scale={stage1_width}:{stage1_height}:force_original_aspect_ratio=increase:flags=spline")
+                # 第2段階：最終サイズにスケール  
+                video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos")
+                # クロップ
+                video_filters.append(f"crop={width}:{height}")
+            else:
+                # 二段階 + アスペクト比維持パッド
+                video_filters.append(f"scale='min({stage1_width},iw)':'min({stage1_height},ih)':force_original_aspect_ratio=decrease:flags=spline")
+                video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:flags=lanczos")
+                video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+        else:
+            # 二段階 + アスペクト比無視
+            video_filters.append(f"scale={stage1_width}:{stage1_height}:flags=spline")
+            video_filters.append(f"scale={width}:{height}:flags=lanczos")
+
+    @staticmethod
     def _build_ffmpeg_command(input_file, output_file, size, bitrate, quality, keep_aspect,
                               output_format, audio_bitrate, audio_channels, scaling_mode, video_info):
         """FFmpegコマンドを構築"""
@@ -144,27 +251,33 @@ class VideoConverter:
         if size != "原寸":
             width, height = map(int, size.split('x'))
             
-            # 高品質スケーリングアルゴリズムの選択
-            if output_format.lower() == "webp":
-                # WebPの場合は最高品質のlanczosアルゴリズムを使用
-                scale_flags = "flags=lanczos"
-                logger.log_conversion("WebP: 高品質スケーリング(lanczos)を使用")
+            # 高品質スケーリング設定の適用
+            if output_format.lower() == "webp" and scaling_config.should_use_nnedi(output_format):
+                # NNEDI高品質スケーリング
+                logger.log_conversion("WebP: NNEDI高品質スケーリングを使用")
+                VideoConverter._add_nnedi_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode)
+            elif output_format.lower() == "webp" and scaling_config.should_use_two_stage(output_format):
+                # 二段階高品質スケーリング
+                logger.log_conversion("WebP: 二段階高品質スケーリングを使用")
+                VideoConverter._add_two_stage_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode)
             else:
-                # その他のフォーマットでも品質向上のためlanczosを使用
-                scale_flags = "flags=lanczos"
-            
-            if keep_aspect:
-                if scaling_mode == "crop":
-                    # アスペクト比維持してクロップ
-                    video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:{scale_flags}")
-                    video_filters.append(f"crop={width}:{height}")
+                # 標準スケーリング（改良版）
+                scale_flags = scaling_config.get_scaling_flags(output_format)
+                if output_format.lower() == "webp":
+                    logger.log_conversion(f"WebP: 高品質スケーリング({scale_flags})を使用")
+                
+                if keep_aspect:
+                    if scaling_mode == "crop":
+                        # 確実にクロップする（シンプル方式）
+                        video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:{scale_flags}")
+                        video_filters.append(f"crop={width}:{height}")
+                    else:
+                        # アスペクト比維持してパッド（デフォルト）
+                        video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
+                        video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
                 else:
-                    # アスペクト比維持してパッド（デフォルト）
-                    video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
-                    video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
-            else:
-                # アスペクト比無視して拡縮
-                video_filters.append(f"scale={width}:{height}:{scale_flags}")
+                    # アスペクト比無視して拡縮
+                    video_filters.append(f"scale={width}:{height}:{scale_flags}")
 
         if video_filters:
             command_parts.extend(["-vf", ",".join(video_filters)])

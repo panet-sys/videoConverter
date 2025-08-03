@@ -10,41 +10,40 @@ system_encoding = locale.getpreferredencoding()
 print(f"システムエンコーディング: {system_encoding}")
 
 def get_app_directory():
-    """アプリケーションディレクトリを取得（PyInstaller対応）"""
+    """アプリケーションディレクトリを取得（ポータブル環境対応）"""
     if getattr(sys, 'frozen', False):
         # PyInstallerでバンドルされた場合は実行ファイルのディレクトリ
         return os.path.dirname(sys.executable)
     else:
-        # 通常のPython実行の場合
-        return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        # 通常のPython実行の場合（ポータブル環境を含む）
+        # main.pyがあるディレクトリを基準とする
+        main_script = os.path.abspath(sys.argv[0])
+        if main_script.endswith('.py') or main_script.endswith('.pyw'):
+            return os.path.dirname(main_script)
+        else:
+            # フォールバック: srcディレクトリの3つ上
+            return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def get_resource_path(relative_path):
-    """リソースファイルのパスを取得（PyInstaller対応）"""
+    """リソースファイルのパスを取得（ポータブル環境対応）"""
     if getattr(sys, 'frozen', False):
-        # PyInstallerでバンドルされた場合
-        base_path = sys._MEIPASS
+        # PyInstallerでバンドルされた場合（onedir形式）
+        # 実行ファイルのディレクトリを基準とする
+        base_path = os.path.dirname(sys.executable)
     else:
-        # 通常のPython実行の場合
-        base_path = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        # 通常のPython実行の場合（venvポータブル環境を含む）
+        base_path = get_app_directory()
     
     return os.path.join(base_path, relative_path)
 
 # アプリケーションディレクトリ
 APP_DIR = get_app_directory()
 
-# FFmpegのパス設定（バンドル内のリソース参照）
-if getattr(sys, 'frozen', False):
-    # EXE版の場合はバンドル内のFFmpegを使用
-    TOOLS_DIR = get_resource_path("tools")
-    FFMPEG_DIR = os.path.join(TOOLS_DIR, "ffmpeg")
-    FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", "ffmpeg.exe")
-    FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", "ffprobe.exe")
-else:
-    # 通常実行の場合は外部のFFmpegディレクトリを使用
-    TOOLS_DIR = os.path.join(APP_DIR, "tools")
-    FFMPEG_DIR = os.path.join(TOOLS_DIR, "ffmpeg")
-    FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", "ffmpeg.exe")
-    FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", "ffprobe.exe")
+# FFmpegのパス設定（onedir形式対応）
+TOOLS_DIR = get_resource_path("tools")
+FFMPEG_DIR = os.path.join(TOOLS_DIR, "ffmpeg")
+FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", "ffmpeg.exe")
+FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", "ffprobe.exe")
 
 # フォルダのパス設定（ユーザーディレクトリ基準）
 INPUT_DIR = os.path.join(APP_DIR, "input")

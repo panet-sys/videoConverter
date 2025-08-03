@@ -1,11 +1,13 @@
 """
 設定パネルモジュール
 """
+import os
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 from ..utils.config import OUTPUT_DIR
 from ..utils.preset_manager import PresetManager
+from ..utils.scaling_config import scaling_config
 
 
 class SettingsPanel(ttk.LabelFrame):
@@ -233,11 +235,101 @@ class SettingsPanel(ttk.LabelFrame):
 
         ttk.Button(output_frame, text="変更", command=self.select_output_dir).pack(side=tk.RIGHT)
 
+        # 高品質スケーリング設定
+        self.create_scaling_settings()
+
         # 自動ビットレートの状態によってカスタムビットレートを無効化
         self.update_bitrate_state()
 
         # 最後に選択されたプリセットを適用
         self.apply_initial_preset()
+
+    def create_scaling_settings(self):
+        """高品質スケーリング設定を作成"""
+        # 高品質スケーリング設定フレーム（WebP選択時のみ表示）
+        self.scaling_frame = ttk.LabelFrame(self, text="高品質スケーリング設定 (WebP専用)", padding=5)
+        self.scaling_frame.pack(fill=tk.X, pady=(5, 0))
+        
+        # 有効化チェックボックス
+        enable_frame = ttk.Frame(self.scaling_frame)
+        enable_frame.pack(fill=tk.X, pady=(0, 5))
+        
+        self.scaling_enabled_var = tk.BooleanVar(value=scaling_config.enabled)
+        self.scaling_enabled_checkbox = ttk.Checkbutton(
+            enable_frame,
+            text="高品質スケーリングを有効にする (処理時間が増加します)",
+            variable=self.scaling_enabled_var,
+            command=self.on_scaling_enabled_changed
+        )
+        self.scaling_enabled_checkbox.pack(side=tk.LEFT)
+        
+        # スケーリング方式選択
+        method_frame = ttk.Frame(self.scaling_frame)
+        method_frame.pack(fill=tk.X, pady=(0, 5))
+        
+        ttk.Label(method_frame, text="スケーリング方式:").pack(side=tk.LEFT, padx=(20, 5))
+        
+        # 利用可能な方式を動的に決定
+        available_methods = ["two_stage", "lanczos"]
+        
+        # NNEDI重みファイルが利用可能かチェック
+        from ..utils.extension_downloader import extension_downloader
+        from ..utils.config import get_resource_path
+        
+        # 重みファイルの存在を直接確認
+        nnedi_weights_path = get_resource_path("tools/nnedi3_weights.bin")
+        if extension_downloader.is_downloaded("nnedi3_weights") and os.path.exists(nnedi_weights_path):
+            available_methods.insert(-1, "nnedi")  # lanczosの前に追加
+            print(f"NNEDI重みファイル検出: {nnedi_weights_path}")
+        else:
+            print(f"NNEDI重みファイル未検出: {nnedi_weights_path}")
+            if extension_downloader.is_downloaded("nnedi3_weights"):
+                print("ダウンロード済みだが、ファイルが見つかりません")
+        
+        # AI超解像度機能は削除済み
+        
+        # 現在の設定が利用可能かチェックし、なければデフォルトに戻す
+        current_method = scaling_config.method
+        if current_method not in available_methods:
+            current_method = "two_stage"  # デフォルト
+        
+        self.scaling_method_var = tk.StringVar(value=current_method)
+        self.scaling_method_combo = ttk.Combobox(
+            method_frame,
+            textvariable=self.scaling_method_var,
+            values=available_methods,
+            width=20,
+            state="readonly"
+        )
+        self.scaling_method_combo.pack(side=tk.LEFT, padx=(0, 10))
+        
+        # 方式説明ラベル
+        self.scaling_desc_label = ttk.Label(
+            method_frame,
+            text=scaling_config.get_method_description(),
+            font=("", 8),
+            foreground="gray"
+        )
+        self.scaling_desc_label.pack(side=tk.LEFT, padx=(10, 0))
+        
+        # 処理時間予測
+        time_frame = ttk.Frame(self.scaling_frame)
+        time_frame.pack(fill=tk.X, pady=(0, 5))
+        
+        self.processing_time_label = ttk.Label(
+            time_frame,
+            text=f"予想処理時間: 標準の{scaling_config.estimate_processing_time_multiplier():.1f}倍",
+            font=("", 8),
+            foreground="blue"
+        )
+        self.processing_time_label.pack(side=tk.LEFT, padx=(20, 0))
+        
+        # 初期状態でWebP以外なら非表示
+        if self.format_var.get() != "WebP":
+            self.scaling_frame.pack_forget()
+        
+        # 初期状態の設定
+        self.update_scaling_controls()
 
     def bind_events(self):
         """イベントをバインド"""
@@ -254,11 +346,16 @@ class SettingsPanel(ttk.LabelFrame):
         self.custom_width_var.trace('w', self.on_setting_changed)
         self.custom_height_var.trace('w', self.on_setting_changed)
         self.scaling_mode_var.trace('w', self.on_setting_changed)
+        
+        # 高品質スケーリング設定のイベント
+        self.scaling_enabled_var.trace('w', self.on_scaling_setting_changed)
+        self.scaling_method_var.trace('w', self.on_scaling_method_changed)
 
         # コンボボックスのイベント
         self.preset_combo.bind('<<ComboboxSelected>>', self.on_preset_changed)
         self.size_combo.bind('<<ComboboxSelected>>', self.on_size_changed)
         self.bitrate_combo.bind('<<ComboboxSelected>>', self.on_bitrate_changed)
+        self.scaling_method_combo.bind('<<ComboboxSelected>>', self.on_scaling_method_changed)
         # スピンボックスのイベント
         self.custom_bitrate_spinbox.bind('<KeyRelease>', self.on_setting_changed)
         self.custom_width_spinbox.bind('<KeyRelease>', self.on_setting_changed)
@@ -295,6 +392,10 @@ class SettingsPanel(ttk.LabelFrame):
             if "CRF" in self.quality_var.get():
                 # WebP初回選択時は高品質を推奨
                 self.quality_var.set("最高品質 (Lossless)")
+            
+            # 高品質スケーリング設定を表示
+            if hasattr(self, 'scaling_frame'):
+                self.scaling_frame.pack(fill=tk.X, pady=(5, 0))
         else:
             # WebP以外では音声設定を有効化
             self.audio_bitrate_combo.config(state="readonly")
@@ -310,6 +411,10 @@ class SettingsPanel(ttk.LabelFrame):
             self.quality_combo.config(values=["高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"])
             if "Q" in self.quality_var.get() or "Lossless" in self.quality_var.get():
                 self.quality_var.set("中 (CRF 25)")
+            
+            # 高品質スケーリング設定を非表示
+            if hasattr(self, 'scaling_frame'):
+                self.scaling_frame.pack_forget()
         self.on_setting_changed()
 
     def on_bitrate_changed(self, *args):
@@ -354,6 +459,83 @@ class SettingsPanel(ttk.LabelFrame):
             self.update_bitrate_state()
 
         self.on_setting_changed()
+
+    def on_scaling_enabled_changed(self):
+        """高品質スケーリング有効化変更時の処理"""
+        self.update_scaling_controls()
+        self.save_scaling_settings()
+        self.on_setting_changed()
+
+    def on_scaling_method_changed(self, *args):
+        """スケーリング方式変更時の処理"""
+        method = self.scaling_method_var.get()
+        self.scaling_desc_label.config(text=scaling_config.get_method_description(method))
+        
+        # 処理時間予測を更新
+        scaling_config.method = method
+        multiplier = scaling_config.estimate_processing_time_multiplier()
+        self.processing_time_label.config(text=f"予想処理時間: 標準の{multiplier:.1f}倍")
+        
+        self.save_scaling_settings()
+        self.on_setting_changed()
+
+    def on_scaling_setting_changed(self, *args):
+        """スケーリング設定変更時の処理"""
+        self.save_scaling_settings()
+        self.on_setting_changed()
+
+    def update_scaling_controls(self):
+        """スケーリング設定のコントロール状態を更新"""
+        enabled = self.scaling_enabled_var.get()
+        state = "normal" if enabled else "disabled"
+        
+        self.scaling_method_combo.config(state="readonly" if enabled else "disabled")
+        self.scaling_desc_label.config(foreground="gray" if enabled else "lightgray")
+        self.processing_time_label.config(foreground="blue" if enabled else "lightgray")
+
+    def refresh_scaling_options(self):
+        """スケーリングオプションを再読込"""
+        try:
+            # 利用可能な方式を再計算
+            available_methods = ["nnedi", "two_stage", "lanczos"]
+            
+            # パッケージ版では重みファイルが常に含まれているはず
+            from ..utils.config import get_resource_path
+            
+            # 重みファイルの存在を直接確認（デバッグ用）
+            nnedi_weights_path = get_resource_path("tools/nnedi3_weights.bin")
+            print(f"NNEDI重みファイルパス: {nnedi_weights_path}")
+            print(f"NNEDI重みファイル存在: {os.path.exists(nnedi_weights_path)}")
+            
+            # 重みファイルが存在しない場合のみNNEDIを除外
+            if not os.path.exists(nnedi_weights_path):
+                available_methods.remove("nnedi")
+                print("NNEDI重みファイルが見つからないため除外")
+            
+            # コンボボックスの選択肢を更新
+            current_values = list(self.scaling_method_combo['values'])
+            if current_values != available_methods:
+                self.scaling_method_combo['values'] = available_methods
+                print(f"スケーリング方式更新: {available_methods}")
+                
+                # 現在の選択が利用不可能になった場合はデフォルトに変更
+                current_method = self.scaling_method_var.get()
+                if current_method not in available_methods:
+                    self.scaling_method_var.set("two_stage")
+                    print(f"スケーリング方式を{current_method}からtwo_stageに変更")
+            
+        except Exception as e:
+            print(f"スケーリングオプションリフレッシュエラー: {e}")
+
+    def save_scaling_settings(self):
+        """スケーリング設定を保存"""
+        try:
+            scaling_config.update_config(
+                enabled=self.scaling_enabled_var.get(),
+                method=self.scaling_method_var.get()
+            )
+        except Exception as e:
+            print(f"スケーリング設定保存エラー: {e}")
 
     def set_bitrate_value(self, bitrate):
         """ビットレート値を設定（プリセット選択またはカスタム）"""

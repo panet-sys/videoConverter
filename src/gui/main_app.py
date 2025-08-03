@@ -48,6 +48,8 @@ class MainApplication:
         menubar.add_cascade(label="ツール", menu=tools_menu)
         tools_menu.add_command(label="ログ管理設定", command=self.open_log_settings)
         tools_menu.add_separator()
+        # tools_menu.add_command(label="拡張機能ダウンロード", command=self.open_extension_settings)  # 一時無効化
+        tools_menu.add_separator()
         tools_menu.add_command(label="ログフォルダを開く", command=self.open_log_folder)
 
     def create_widgets(self):
@@ -80,6 +82,9 @@ class MainApplication:
         # 設定パネル（ログパネル初期化後）
         self.settings_panel = SettingsPanel(main_frame, self.on_setting_changed)
         self.settings_panel.pack(fill=tk.X, padx=5, pady=5)
+        
+        # 起動時に拡張機能状態をリフレッシュ
+        self.root.after(500, self.refresh_extension_states)
 
         # 進捗パネル
         self.progress_panel = ProgressPanel(main_frame, self.start_conversion, self.cancel_conversion)
@@ -325,6 +330,34 @@ class MainApplication:
             LogSettingsDialog(self.root)
         except Exception as e:
             messagebox.showerror("エラー", f"ログ設定画面を開けませんでした: {str(e)}")
+
+    def open_extension_settings(self):
+        """拡張機能設定ダイアログを開く"""
+        try:
+            from .extension_settings_dialog import ExtensionSettingsDialog
+            dialog = ExtensionSettingsDialog(self.root, on_extension_changed=self.on_extension_changed)
+        except Exception as e:
+            messagebox.showerror("エラー", f"拡張機能設定画面を開けませんでした: {str(e)}")
+    
+    def on_extension_changed(self):
+        """拡張機能の状態が変更された時の処理"""
+        try:
+            # 設定パネルのスケーリングオプションをリフレッシュ
+            if hasattr(self, 'settings_panel'):
+                self.settings_panel.refresh_scaling_options()
+            self.add_log("拡張機能の状態が更新されました")
+        except Exception as e:
+            self.add_log(f"拡張機能状態更新エラー: {e}", "ERROR")
+    
+    def refresh_extension_states(self):
+        """起動時の拡張機能状態リフレッシュ"""
+        try:
+            # 設定パネルのスケーリングオプションをリフレッシュ
+            if hasattr(self, 'settings_panel'):
+                self.settings_panel.refresh_scaling_options()
+            self.add_log("起動時拡張機能状態を確認しました")
+        except Exception as e:
+            self.add_log(f"起動時拡張機能確認エラー: {e}", "ERROR")
 
     def open_log_folder(self):
         """ログフォルダを開く"""

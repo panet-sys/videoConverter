@@ -8,6 +8,7 @@ import urllib.request
 import zipfile
 import shutil
 import traceback
+import platform
 
 from ..utils.config import FFMPEG_EXE, FFPROBE_EXE, FFMPEG_DIR, TOOLS_DIR, FFMPEG_DOWNLOAD_URL
 from ..utils.logger import logger
@@ -81,6 +82,16 @@ class FFmpegManager:
             # FFprobeで映像情報を取得
             video_command = f'"{FFPROBE_EXE}" -v error -select_streams v:0 -show_entries stream=width,height,duration,bit_rate -of csv=p=0 "{input_file}"'
 
+            # プラットフォーム別でウィンドウ非表示設定
+            startupinfo = None
+            creation_flags = 0
+            if platform.system() == "Windows":
+                # Windowsでコンソールウィンドウを非表示
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startupinfo.wShowWindow = subprocess.SW_HIDE
+                creation_flags = subprocess.CREATE_NO_WINDOW
+
             video_result = subprocess.run(
                 video_command,
                 shell=True,
@@ -88,7 +99,9 @@ class FFmpegManager:
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
                 encoding='utf-8',
-                errors='replace'
+                errors='replace',
+                startupinfo=startupinfo,
+                creationflags=creation_flags
             )
 
             # FFprobeで音声情報を取得
@@ -101,7 +114,9 @@ class FFmpegManager:
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
                 encoding='utf-8',
-                errors='replace'
+                errors='replace',
+                startupinfo=startupinfo,
+                creationflags=creation_flags
             )
 
             video_info = {
