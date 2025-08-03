@@ -13,6 +13,9 @@ from ..utils.logger import logger
 
 
 class VideoConverter:
+    _current_process = None  # 現在実行中のプロセスを保持
+    _cancel_flag = False     # キャンセルフラグ
+
     @staticmethod
     def estimate_progress(output_line, duration):
         """FFmpegの出力からプログレスを推定"""
@@ -32,28 +35,37 @@ class VideoConverter:
     @staticmethod
     def convert_video(input_file, output_file, size="原寸", bitrate=0, quality="中", keep_aspect=True,
                       output_format="webm", audio_bitrate=128, audio_channels="自動",
-                      progress_callback=None, completion_callback=None):
+                      scaling_mode="pad", progress_callback=None, completion_callback=None):
         """動画をWebM/MP4/HLS形式に変換"""
         def run_conversion():
             try:
-                logger.log(f"変換開始: {input_file} -> {output_file}")
-                logger.log(f"  サイズ: {size}, ビットレート: {bitrate}kbps, 品質: {quality}, "
-                          f"アスペクト比維持: {keep_aspect}, 出力形式: {output_format}, "
-                          f"音声: {audio_bitrate}kbps({audio_channels})")
+                # キャンセルフラグをリセット
+                VideoConverter._cancel_flag = False
+
+                # 個別変換ログ開始
+                logger.start_conversion_log(input_file, output_file)
+                
+                # 変換開始時にログの自動クリーンアップを実行
+                logger.auto_cleanup_logs()
+                
+                logger.log_conversion(f"変換開始: {input_file} -> {output_file}")
+                logger.log_conversion(f"  サイズ: {size}, ビットレート: {bitrate}kbps, 品質: {quality}, "
+                           f"アスペクト比維持: {keep_aspect}, 出力形式: {output_format}, "
+                           f"音声: {audio_bitrate}kbps({audio_channels})")
 
                 # 動画情報を取得
                 video_info = FFmpegManager.get_video_info(input_file)
                 logger.log(f"  元動画情報: 幅={video_info['width']}px, 高さ={video_info['height']}px, "
-                          f"長さ={video_info['duration']}秒, ビットレート={video_info['bitrate']}bps, "
-                          f"音声: {video_info['audio_bitrate']}bps, {video_info['audio_channels']}ch")
+                           f"長さ={video_info['duration']}秒, ビットレート={video_info['bitrate']}bps, "
+                           f"音声: {video_info['audio_bitrate']}bps, {video_info['audio_channels']}ch")
 
                 # 変換コマンドを構築
                 command = VideoConverter._build_ffmpeg_command(
                     input_file, output_file, size, bitrate, quality, keep_aspect,
-                    output_format, audio_bitrate, audio_channels, video_info
+                    output_format, audio_bitrate, audio_channels, scaling_mode, video_info
                 )
 
-                logger.log(f"FFmpegコマンド: {command}")
+                logger.log_conversion(f"FFmpegコマンド: {command}")
 
                 # 変換実行
                 process = subprocess.Popen(
@@ -66,11 +78,18 @@ class VideoConverter:
                     errors='replace'
                 )
 
+                # 現在のプロセスを保存
+                VideoConverter._current_process = process
+
                 # プログレス監視
                 VideoConverter._monitor_progress(process, video_info['duration'], progress_callback)
 
                 # 結果処理
-                if process.returncode == 0:
+                if VideoConverter._cancel_flag:
+                    logger.log("変換がキャンセルされました")
+                    if completion_callback:
+                        completion_callback(False, "変換がキャンセルされました", None)
+                elif process.returncode == 0:
                     if os.path.exists(output_file):
                         if output_format.lower() == 'hls':
                             logger.log(f"HLS変換完了: {output_file}")
@@ -99,6 +118,9 @@ class VideoConverter:
 
                 if completion_callback:
                     completion_callback(False, error_message, None)
+            finally:
+                # プロセスをクリア
+                VideoConverter._current_process = None
 
         # 変換スレッド開始
         convert_thread = threading.Thread(target=run_conversion)
@@ -108,7 +130,7 @@ class VideoConverter:
 
     @staticmethod
     def _build_ffmpeg_command(input_file, output_file, size, bitrate, quality, keep_aspect,
-                             output_format, audio_bitrate, audio_channels, video_info):
+                              output_format, audio_bitrate, audio_channels, scaling_mode, video_info):
         """FFmpegコマンドを構築"""
         # パス形式を統一（スラッシュで統一）
         input_file = input_file.replace('\\', '/')
@@ -121,11 +143,28 @@ class VideoConverter:
 
         if size != "原寸":
             width, height = map(int, size.split('x'))
-            if keep_aspect:
-                video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=decrease")
-                video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2")
+            
+            # 高品質スケーリングアルゴリズムの選択
+            if output_format.lower() == "webp":
+                # WebPの場合は最高品質のlanczosアルゴリズムを使用
+                scale_flags = "flags=lanczos"
+                logger.log_conversion("WebP: 高品質スケーリング(lanczos)を使用")
             else:
-                video_filters.append(f"scale={width}:{height}")
+                # その他のフォーマットでも品質向上のためlanczosを使用
+                scale_flags = "flags=lanczos"
+            
+            if keep_aspect:
+                if scaling_mode == "crop":
+                    # アスペクト比維持してクロップ
+                    video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:{scale_flags}")
+                    video_filters.append(f"crop={width}:{height}")
+                else:
+                    # アスペクト比維持してパッド（デフォルト）
+                    video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
+                    video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+            else:
+                # アスペクト比無視して拡縮
+                video_filters.append(f"scale={width}:{height}:{scale_flags}")
 
         if video_filters:
             command_parts.extend(["-vf", ",".join(video_filters)])
@@ -143,6 +182,48 @@ class VideoConverter:
             crf = crf_values.get(quality, "23")
             command_parts.extend(["-crf", crf])
             command_parts.extend(["-c:a", "aac"])
+        elif output_format.lower() == "webp":
+            command_parts.extend(["-c:v", "libwebp_anim"])
+
+            # WebP品質設定（品質文字列をデバッグ出力）
+            logger.log_conversion(f"WebP品質文字列: '{quality}'")
+            
+            if quality == "Lossless" or "Lossless" in quality or "最高品質" in quality:
+                # ロスレス設定
+                command_parts.extend(["-lossless", "1"])
+                command_parts.extend(["-preset", "photo"])
+                command_parts.extend(["-compression_level", "6"])  # 最高圧縮効率
+                command_parts.extend(["-method", "6"])  # 最高品質アルゴリズム
+                logger.log_conversion("WebP: losslessモード使用 (最高品質設定)")
+            else:
+                # 品質設定（数値が小さいほど高品質）
+                if "Q15" in quality or "高品質" in quality or quality == "高":
+                    q_value = "15"
+                    preset = "photo"
+                    method = "6"  # 最高品質
+                elif "Q30" in quality or "中品質" in quality or quality == "中":
+                    q_value = "30"
+                    preset = "photo"
+                    method = "4"  # 高品質
+                elif "Q50" in quality or "低品質" in quality or quality == "低":
+                    q_value = "50"
+                    preset = "default"
+                    method = "4"
+                elif "Q75" in quality or "最低品質" in quality:
+                    q_value = "75"
+                    preset = "default"
+                    method = "1"
+                else:
+                    q_value = "30"  # デフォルト
+                    preset = "photo"
+                    method = "4"
+
+                command_parts.extend(["-quality", q_value])
+                command_parts.extend(["-preset", preset])
+                command_parts.extend(["-method", method])
+                logger.log_conversion(f"WebP: 品質値 {q_value}, プリセット {preset}, method {method} 使用")
+
+            command_parts.extend(["-loop", "0"])
         elif output_format.lower() == "hls":
             command_parts.extend(["-c:v", "libx264"])
             crf_values = {"高": "18", "中": "23", "低": "28"}
@@ -158,15 +239,23 @@ class VideoConverter:
         if bitrate > 0:
             command_parts.extend(["-b:v", f"{bitrate}k"])
 
-        # 音声ビットレート設定
-        command_parts.extend(["-b:a", f"{audio_bitrate}k"])
+        # 音声設定
+        if output_format.lower() == "webp":
+            # WebPは音声なし
+            command_parts.extend(["-an"])
+        elif audio_channels == "音声なし":
+            # 音声を無効化
+            command_parts.extend(["-an"])
+        else:
+            # 音声ビットレート設定
+            command_parts.extend(["-b:a", f"{audio_bitrate}k"])
 
-        # 音声チャンネル設定
-        if audio_channels == "モノラル":
-            command_parts.extend(["-ac", "1"])
-        elif audio_channels == "ステレオ":
-            command_parts.extend(["-ac", "2"])
-        # "自動"の場合は元のチャンネル数を維持
+            # 音声チャンネル設定
+            if audio_channels == "モノラル":
+                command_parts.extend(["-ac", "1"])
+            elif audio_channels == "ステレオ":
+                command_parts.extend(["-ac", "2"])
+            # "自動"の場合は元のチャンネル数を維持
 
         # 出力ファイル
         command_parts.append(f'"{output_file}"')
@@ -177,6 +266,18 @@ class VideoConverter:
     def _monitor_progress(process, duration, progress_callback):
         """プログレス監視"""
         while True:
+            # キャンセルチェック
+            if VideoConverter._cancel_flag:
+                try:
+                    process.terminate()
+                    process.wait(timeout=3)
+                except:
+                    try:
+                        process.kill()
+                    except:
+                        pass
+                break
+
             output = process.stdout.readline()
             if output == '' and process.poll() is not None:
                 break
@@ -189,4 +290,15 @@ class VideoConverter:
                     if progress >= 0:
                         progress_callback(progress)
 
-        process.wait()
+        if not VideoConverter._cancel_flag:
+            process.wait()
+
+    @staticmethod
+    def cancel_conversion():
+        """変換をキャンセル"""
+        VideoConverter._cancel_flag = True
+        if VideoConverter._current_process:
+            try:
+                VideoConverter._current_process.terminate()
+            except:
+                pass

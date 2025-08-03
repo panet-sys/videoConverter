@@ -31,8 +31,24 @@ class MainApplication:
         # ロガーにGUIコールバックを設定
         logger.set_gui_callback(self.add_log)
 
+        self.create_menu()
         self.create_widgets()
         self.setup_initial_state()
+        
+        # 終了時処理を設定
+        self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+
+    def create_menu(self):
+        """メニューバーを作成"""
+        menubar = tk.Menu(self.root)
+        self.root.config(menu=menubar)
+        
+        # ツールメニュー
+        tools_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="ツール", menu=tools_menu)
+        tools_menu.add_command(label="ログ管理設定", command=self.open_log_settings)
+        tools_menu.add_separator()
+        tools_menu.add_command(label="ログフォルダを開く", command=self.open_log_folder)
 
     def create_widgets(self):
         """ウィジェットを作成"""
@@ -234,6 +250,8 @@ class MainApplication:
             extension = ".webm"
         elif output_format_lower == "mp4":
             extension = ".mp4"
+        elif output_format_lower == "webp":
+            extension = ".webp"
         elif output_format_lower == "hls":
             extension = ".m3u8"
         else:
@@ -250,6 +268,7 @@ class MainApplication:
             output_format=settings['format'],
             audio_bitrate=settings['audio_bitrate'],
             audio_channels=settings['audio_channels'],
+            scaling_mode=settings['scaling_mode'],
             progress_callback=self.on_progress_update,
             completion_callback=self.on_conversion_complete
         )
@@ -271,8 +290,54 @@ class MainApplication:
 
     def cancel_conversion(self):
         """変換キャンセル"""
-        if self.conversion_thread and self.conversion_thread.is_alive():
-            # スレッドの終了処理（実際の実装では適切な終了処理が必要）
-            self.add_log("変換をキャンセルしました")
-
+        from ..converter.video_converter import VideoConverter
+        
+        VideoConverter.cancel_conversion()
+        self.add_log("変換をキャンセルしました")
         self.progress_panel.complete_conversion()
+
+    def on_closing(self):
+        """アプリケーション終了時の処理"""
+        try:
+            # 実行中の変換があればキャンセル
+            if self.conversion_thread and self.conversion_thread.is_alive():
+                VideoConverter.cancel_conversion()
+                self.add_log("アプリケーション終了のため変換をキャンセルしました")
+            
+            # セッションログを保存
+            saved_log = logger.save_session_log()
+            if saved_log:
+                print(f"セッションログを保存しました: {saved_log}")
+            
+            # 設定に基づく自動ログクリーンアップ
+            logger.auto_cleanup_logs()
+            
+        except Exception as e:
+            print(f"終了処理エラー: {e}")
+        finally:
+            # アプリケーション終了
+            self.root.destroy()
+
+    def open_log_settings(self):
+        """ログ管理設定ダイアログを開く"""
+        try:
+            from .log_settings_dialog import LogSettingsDialog
+            LogSettingsDialog(self.root)
+        except Exception as e:
+            messagebox.showerror("エラー", f"ログ設定画面を開けませんでした: {str(e)}")
+
+    def open_log_folder(self):
+        """ログフォルダを開く"""
+        try:
+            import subprocess
+            import platform
+            from ..utils.config import LOG_DIR
+            
+            if platform.system() == "Windows":
+                os.startfile(LOG_DIR)
+            elif platform.system() == "Darwin":  # macOS
+                subprocess.run(["open", LOG_DIR])
+            else:  # Linux
+                subprocess.run(["xdg-open", LOG_DIR])
+        except Exception as e:
+            messagebox.showerror("エラー", f"ログフォルダを開けませんでした: {str(e)}")

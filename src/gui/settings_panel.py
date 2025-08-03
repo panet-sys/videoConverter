@@ -100,14 +100,14 @@ class SettingsPanel(ttk.LabelFrame):
         # 品質設定
         ttk.Label(row1_frame, text="品質:").pack(side=tk.LEFT, padx=(0, 5))
         self.quality_var = tk.StringVar(value="中")
-        quality_combo = ttk.Combobox(
+        self.quality_combo = ttk.Combobox(
             row1_frame,
             textvariable=self.quality_var,
             values=["高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"],
             width=12,
             state="readonly"
         )
-        quality_combo.pack(side=tk.LEFT, padx=(0, 10))
+        self.quality_combo.pack(side=tk.LEFT, padx=(0, 10))
 
         # フォーマット設定
         ttk.Label(row1_frame, text="形式:").pack(side=tk.LEFT, padx=(0, 5))
@@ -115,7 +115,7 @@ class SettingsPanel(ttk.LabelFrame):
         format_combo = ttk.Combobox(
             row1_frame,
             textvariable=self.format_var,
-            values=["WebM", "MP4", "HLS"],
+            values=["WebM", "MP4", "WebP", "HLS"],
             width=8,
             state="readonly"
         )
@@ -128,6 +128,18 @@ class SettingsPanel(ttk.LabelFrame):
             text="アスペクト比維持",
             variable=self.aspect_var
         ).pack(side=tk.LEFT, padx=(0, 5))
+
+        # スケーリングモード
+        ttk.Label(row1_frame, text="方式:").pack(side=tk.LEFT, padx=(5, 5))
+        self.scaling_mode_var = tk.StringVar(value="pad")
+        scaling_mode_combo = ttk.Combobox(
+            row1_frame,
+            textvariable=self.scaling_mode_var,
+            values=["pad", "crop"],
+            width=8,
+            state="readonly"
+        )
+        scaling_mode_combo.pack(side=tk.LEFT, padx=(0, 5))
 
         # 2行目：ビットレート設定
         row2_frame = ttk.Frame(self)
@@ -182,29 +194,32 @@ class SettingsPanel(ttk.LabelFrame):
         audio_frame.pack(fill=tk.X, pady=2)
 
         # 音声ビットレート設定
-        ttk.Label(audio_frame, text="音声ビットレート:").pack(side=tk.LEFT, padx=(0, 5))
+        self.audio_bitrate_label = ttk.Label(audio_frame, text="音声ビットレート:")
+        self.audio_bitrate_label.pack(side=tk.LEFT, padx=(0, 5))
         self.audio_bitrate_var = tk.StringVar(value="128")
-        audio_bitrate_combo = ttk.Combobox(
+        self.audio_bitrate_combo = ttk.Combobox(
             audio_frame,
             textvariable=self.audio_bitrate_var,
             values=["64", "96", "128", "160", "192", "256", "320"],
             width=8,
             state="readonly"
         )
-        audio_bitrate_combo.pack(side=tk.LEFT, padx=(0, 5))
-        ttk.Label(audio_frame, text="kbps").pack(side=tk.LEFT, padx=(0, 15))
+        self.audio_bitrate_combo.pack(side=tk.LEFT, padx=(0, 5))
+        self.audio_bitrate_unit_label = ttk.Label(audio_frame, text="kbps")
+        self.audio_bitrate_unit_label.pack(side=tk.LEFT, padx=(0, 15))
 
         # ステレオ/モノラル設定
-        ttk.Label(audio_frame, text="音声チャンネル:").pack(side=tk.LEFT, padx=(0, 5))
+        self.audio_channels_label = ttk.Label(audio_frame, text="音声チャンネル:")
+        self.audio_channels_label.pack(side=tk.LEFT, padx=(0, 5))
         self.audio_channels_var = tk.StringVar(value="自動")
-        audio_channels_combo = ttk.Combobox(
+        self.audio_channels_combo = ttk.Combobox(
             audio_frame,
             textvariable=self.audio_channels_var,
-            values=["自動", "ステレオ", "モノラル"],
+            values=["自動", "ステレオ", "モノラル", "音声なし"],
             width=8,
             state="readonly"
         )
-        audio_channels_combo.pack(side=tk.LEFT, padx=(0, 5))
+        self.audio_channels_combo.pack(side=tk.LEFT, padx=(0, 5))
 
         # 3行目：出力フォルダ設定
         output_frame = ttk.Frame(self)
@@ -230,7 +245,7 @@ class SettingsPanel(ttk.LabelFrame):
         self.preset_var.trace('w', self.on_preset_changed)
         self.size_var.trace('w', self.on_size_changed)
         self.quality_var.trace('w', self.on_setting_changed)
-        self.format_var.trace('w', self.on_setting_changed)
+        self.format_var.trace('w', self.on_format_changed)
         self.aspect_var.trace('w', self.on_setting_changed)
         self.bitrate_preset_var.trace('w', self.on_bitrate_changed)
         self.bitrate_var.trace('w', self.on_setting_changed)
@@ -238,6 +253,7 @@ class SettingsPanel(ttk.LabelFrame):
         self.audio_channels_var.trace('w', self.on_setting_changed)
         self.custom_width_var.trace('w', self.on_setting_changed)
         self.custom_height_var.trace('w', self.on_setting_changed)
+        self.scaling_mode_var.trace('w', self.on_setting_changed)
 
         # コンボボックスのイベント
         self.preset_combo.bind('<<ComboboxSelected>>', self.on_preset_changed)
@@ -260,6 +276,40 @@ class SettingsPanel(ttk.LabelFrame):
             self.custom_size_frame.pack(side=tk.LEFT, padx=(5, 0))
         else:
             self.custom_size_frame.pack_forget()
+        self.on_setting_changed()
+
+    def on_format_changed(self, *args):
+        """フォーマット変更時の処理"""
+        selected_format = self.format_var.get()
+        if selected_format == "WebP":
+            # WebP選択時は音声設定を無効化し、「音声なし」に設定
+            self.audio_channels_var.set("音声なし")
+            self.audio_bitrate_combo.config(state="disabled")
+            self.audio_channels_combo.config(state="disabled")
+            self.audio_bitrate_label.config(state="disabled")
+            self.audio_channels_label.config(state="disabled")
+            self.audio_bitrate_unit_label.config(state="disabled")
+            
+            # WebP専用品質設定に変更
+            self.quality_combo.config(values=["最高品質 (Lossless)", "高品質 (Q15)", "中品質 (Q30)", "低品質 (Q50)", "最低品質 (Q75)"])
+            if "CRF" in self.quality_var.get():
+                # WebP初回選択時は高品質を推奨
+                self.quality_var.set("最高品質 (Lossless)")
+        else:
+            # WebP以外では音声設定を有効化
+            self.audio_bitrate_combo.config(state="readonly")
+            self.audio_channels_combo.config(state="readonly")
+            self.audio_bitrate_label.config(state="normal")
+            self.audio_channels_label.config(state="normal")
+            self.audio_bitrate_unit_label.config(state="normal")
+            # 音声なしの場合は自動に戻す
+            if self.audio_channels_var.get() == "音声なし":
+                self.audio_channels_var.set("自動")
+            
+            # 通常の品質設定に戻す
+            self.quality_combo.config(values=["高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"])
+            if "Q" in self.quality_var.get() or "Lossless" in self.quality_var.get():
+                self.quality_var.set("中 (CRF 25)")
         self.on_setting_changed()
 
     def on_bitrate_changed(self, *args):
@@ -419,9 +469,13 @@ class SettingsPanel(ttk.LabelFrame):
         """現在の設定を取得"""
         # 品質設定から実際の値を抽出
         quality_text = self.quality_var.get()
-        if "高" in quality_text:
+        if "Lossless" in quality_text or "最高品質" in quality_text:
+            quality = "Lossless"
+        elif "高" in quality_text or "Q15" in quality_text or "高品質" in quality_text:
             quality = "高"
-        elif "低" in quality_text:
+        elif "Q30" in quality_text or "中品質" in quality_text:
+            quality = "中"
+        elif "低" in quality_text or "Q50" in quality_text or "Q75" in quality_text or "Q90" in quality_text or "低品質" in quality_text or "最低品質" in quality_text:
             quality = "低"
         else:
             quality = "中"
@@ -448,6 +502,7 @@ class SettingsPanel(ttk.LabelFrame):
             'quality': quality,
             'format': self.format_var.get(),
             'keep_aspect': self.aspect_var.get(),
+            'scaling_mode': self.scaling_mode_var.get(),
             'bitrate': bitrate,
             'audio_bitrate': int(self.audio_bitrate_var.get()),
             'audio_channels': self.audio_channels_var.get(),

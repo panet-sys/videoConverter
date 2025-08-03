@@ -112,6 +112,50 @@
       "audio_channels": "モノラル",
       "keep_aspect": true,
       "description": "ユーザー定義: Web配信MP4"
+    },
+    "WebPアニメ 軽量": {
+      "category": "WebP",
+      "size": "640x360",
+      "bitrate": 0,
+      "quality": "低品質 (Q50)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "description": "WebPアニメーション (640x360, 軽量)"
+    },
+    "WebPアニメ 標準": {
+      "category": "WebP",
+      "size": "854x480",
+      "bitrate": 0,
+      "quality": "中品質 (Q30)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "description": "WebPアニメーション (854x480, 標準)"
+    },
+    "WebPアニメ 高品質": {
+      "category": "WebP",
+      "size": "1280x720",
+      "bitrate": 0,
+      "quality": "高品質 (Q15)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "description": "WebPアニメーション (1280x720, 高品質)"
+    },
+    "WebPアニメ 最高品質": {
+      "category": "WebP",
+      "size": "原寸",
+      "bitrate": 0,
+      "quality": "最高品質 (Lossless)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "description": "WebPアニメーション (原寸, Lossless)"
     }
   },
   "metadata": {
