@@ -51,7 +51,7 @@ OUTPUT_DIR = os.path.join(APP_DIR, "output")
 
 # 設定ディレクトリ（プリセット用）
 CONFIG_DIR = os.path.join(APP_DIR, "config")
-LOG_DIR = os.path.join(CONFIG_DIR, "logs")
+LOG_DIR = os.path.join(APP_DIR, "logs")
 
 # フォルダの作成（EXE版では実行ファイル周辺に作成）
 os.makedirs(INPUT_DIR, exist_ok=True)

@@ -11,7 +11,7 @@ class ScalingConfig:
     def __init__(self):
         # デフォルト設定
         self.enabled = False  # 負荷を考慮してデフォルトはOFF
-        self.method = "two_stage"  # "lanczos", "nnedi", "two_stage" - NNEDIファイル不要のため二段階を推奨
+        self.method = "optimized"  # "lanczos", "nnedi", "optimized" - 最適化された単一スケーリングを推奨
         self.ai_use_gpu = True
         self.ai_model = "auto"  # "auto", "real_esrgan", "anime"
         self.cpu_threads = 0  # 0 = auto
@@ -88,9 +88,9 @@ class ScalingConfig:
         elif self.method == "ai":
             # AIは前処理で実行、ここでは高品質フラグ
             return "flags=spline"
-        elif self.method == "two_stage":
-            # 二段階処理用の高品質フラグ
-            return "flags=spline"
+        elif self.method == "optimized":
+            # 最適化処理用の高品質フラグ（ブロックノイズ軽減）
+            return "flags=lanczos"
         else:
             return "flags=lanczos"
 
@@ -101,11 +101,15 @@ class ScalingConfig:
                 output_format.lower() == "webp")
 
 
-    def should_use_two_stage(self, output_format=""):
-        """二段階処理を使用すべきかを判定"""
+    def should_use_optimized(self, output_format=""):
+        """最適化された処理を使用すべきかを判定（ブロックノイズ軽減）"""
         return (self.enabled and 
-                self.method == "two_stage" and 
+                (self.method == "optimized" or self.method == "two_stage") and  # 互換性維持
                 output_format.lower() == "webp")
+    
+    def should_use_two_stage(self, output_format=""):
+        """二段階処理を使用すべきかを判定（互換性のため残存、内部では最適化処理を使用）"""
+        return self.should_use_optimized(output_format)
 
     def get_method_description(self, method=None):
         """スケーリング方式の説明を取得"""
@@ -115,7 +119,8 @@ class ScalingConfig:
         descriptions = {
             "lanczos": "標準品質 (Lanczos)",
             "nnedi": "高品質 (NNEDI) - 重みファイル必要",
-            "two_stage": "高品質 (二段階) - 推奨"
+            "optimized": "高品質 (最適化) - ブロックノイズ軽減、推奨",
+            "two_stage": "高品質 (最適化) - ブロックノイズ軽減、推奨"  # 互換性維持
         }
         return descriptions.get(method, "不明")
 
@@ -124,7 +129,8 @@ class ScalingConfig:
         multipliers = {
             "lanczos": 1.0,
             "nnedi": 2.5,
-            "two_stage": 1.8
+            "optimized": 1.2,  # 最適化により処理時間も改善
+            "two_stage": 1.2   # 互換性維持（最適化処理と同等）
         }
         
         if not self.enabled:

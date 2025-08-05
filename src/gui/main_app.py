@@ -274,6 +274,7 @@ class MainApplication:
             audio_bitrate=settings['audio_bitrate'],
             audio_channels=settings['audio_channels'],
             scaling_mode=settings['scaling_mode'],
+            webp_preset=settings['webp_preset'],
             progress_callback=self.on_progress_update,
             completion_callback=self.on_conversion_complete
         )

@@ -110,6 +110,9 @@ class SettingsPanel(ttk.LabelFrame):
             state="readonly"
         )
         self.quality_combo.pack(side=tk.LEFT, padx=(0, 10))
+        
+        # WebPプリセット変数（UIは削除、内部データとして保持）
+        self.webp_preset_var = tk.StringVar(value="汎用")
 
         # フォーマット設定
         ttk.Label(row1_frame, text="形式:").pack(side=tk.LEFT, padx=(0, 5))
@@ -346,6 +349,7 @@ class SettingsPanel(ttk.LabelFrame):
         self.custom_width_var.trace('w', self.on_setting_changed)
         self.custom_height_var.trace('w', self.on_setting_changed)
         self.scaling_mode_var.trace('w', self.on_setting_changed)
+        self.webp_preset_var.trace('w', self.on_setting_changed)
         
         # 高品質スケーリング設定のイベント
         self.scaling_enabled_var.trace('w', self.on_scaling_setting_changed)
@@ -396,6 +400,7 @@ class SettingsPanel(ttk.LabelFrame):
             # 高品質スケーリング設定を表示
             if hasattr(self, 'scaling_frame'):
                 self.scaling_frame.pack(fill=tk.X, pady=(5, 0))
+            
         else:
             # WebP以外では音声設定を有効化
             self.audio_bitrate_combo.config(state="readonly")
@@ -415,6 +420,7 @@ class SettingsPanel(ttk.LabelFrame):
             # 高品質スケーリング設定を非表示
             if hasattr(self, 'scaling_frame'):
                 self.scaling_frame.pack_forget()
+            
         self.on_setting_changed()
 
     def on_bitrate_changed(self, *args):
@@ -445,6 +451,8 @@ class SettingsPanel(ttk.LabelFrame):
             self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
             self.format_var.set(preset_data.get('format', 'WebM'))
             self.aspect_var.set(preset_data.get('keep_aspect', True))
+            # WebPプリセット設定
+            self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
 
             # ビットレート設定
             bitrate = preset_data.get('bitrate', 1000)
@@ -688,7 +696,8 @@ class SettingsPanel(ttk.LabelFrame):
             'bitrate': bitrate,
             'audio_bitrate': int(self.audio_bitrate_var.get()),
             'audio_channels': self.audio_channels_var.get(),
-            'output_dir': self.output_dir
+            'output_dir': self.output_dir,
+            'webp_preset': self.webp_preset_var.get()
         }
 
     def save_as_preset(self):
@@ -717,7 +726,8 @@ class SettingsPanel(ttk.LabelFrame):
                 'format': current_settings['format'],
                 'audio_bitrate': str(current_settings['audio_bitrate']),
                 'audio_channels': current_settings['audio_channels'],
-                'keep_aspect': current_settings['keep_aspect']
+                'keep_aspect': current_settings['keep_aspect'],
+                'webp_preset': current_settings['webp_preset']
             }
 
             self.preset_manager.add_user_preset(preset_name, preset_data)
@@ -810,15 +820,14 @@ class SettingsPanel(ttk.LabelFrame):
                 self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
                 self.format_var.set(preset_data.get('format', 'WebM'))
                 self.aspect_var.set(preset_data.get('keep_aspect', True))
-
+                # WebPプリセット設定
+                self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
                 # ビットレート設定
                 bitrate = preset_data.get('bitrate', 1000)
                 self.set_bitrate_value(bitrate)
-
                 # 音声設定
                 self.audio_bitrate_var.set(str(preset_data.get('audio_bitrate', '128')))
                 self.audio_channels_var.set(preset_data.get('audio_channels', '自動'))
-
                 # サイズとビットレートのUI状態を更新
                 self.on_size_changed()
                 self.update_bitrate_state()

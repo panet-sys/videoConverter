@@ -9,7 +9,7 @@ echo.
 set "SCRIPT_DIR=%~dp0"
 cd /d "%SCRIPT_DIR%"
 
-set "PORTABLE_DIR=dist\VideoConverter_Portable"
+set "PORTABLE_DIR=dist\VideoConverter"
 set "PYTHON_DIR=%PORTABLE_DIR%\python"
 set "VENV_DIR=%PORTABLE_DIR%\venv"
 

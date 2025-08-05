@@ -88,6 +88,42 @@ class PresetManager:
                 "audio_channels": "モノラル",
                 "keep_aspect": True,
                 "category": "モバイル"
+            },
+            "WebP 実写動画": {
+                "description": "WebP 実写動画 (1280x720, 高品質, 実写最適化)",
+                "size": "1280x720",
+                "bitrate": 0,
+                "quality": "高品質 (Q15)",
+                "format": "WebP",
+                "audio_bitrate": "128",
+                "audio_channels": "音声なし",
+                "keep_aspect": True,
+                "webp_preset": "実写動画",
+                "category": "WebP"
+            },
+            "WebP アニメ": {
+                "description": "WebP アニメ (1280x720, 高品質, アニメ最適化)",
+                "size": "1280x720",
+                "bitrate": 0,
+                "quality": "高品質 (Q15)",
+                "format": "WebP",
+                "audio_bitrate": "128",
+                "audio_channels": "音声なし",
+                "keep_aspect": True,
+                "webp_preset": "アニメ",
+                "category": "WebP"
+            },
+            "WebP 汎用": {
+                "description": "WebP 汎用 (1280x720, 中品質, 標準設定)",
+                "size": "1280x720",
+                "bitrate": 0,
+                "quality": "中品質 (Q30)",
+                "format": "WebP",
+                "audio_bitrate": "128",
+                "audio_channels": "音声なし",
+                "keep_aspect": True,
+                "webp_preset": "汎用",
+                "category": "WebP"
             }
         }
 
@@ -155,7 +191,7 @@ class PresetManager:
             result.extend(sorted(categorized['ユーザー']))
 
         # 2. デフォルトプリセットをカテゴリ順に追加
-        default_category_order = ['軽量', '標準', '高品質', '配信', 'モバイル', 'その他']
+        default_category_order = ['軽量', '標準', '高品質', '配信', 'モバイル', 'WebP', 'その他']
 
         for category in default_category_order:
             if category in categorized and category != 'ユーザー':
@@ -248,7 +284,7 @@ class PresetManager:
         if not isinstance(preset['bitrate'], int) or preset['bitrate'] < 100 or preset['bitrate'] > 10000:
             return False
 
-        if preset['format'] not in ['WebM', 'MP4']:
+        if preset['format'] not in ['WebM', 'MP4', 'WebP']:
             return False
 
         return True

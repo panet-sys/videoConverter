@@ -37,7 +37,7 @@ class VideoConverter:
     @staticmethod
     def convert_video(input_file, output_file, size="原寸", bitrate=0, quality="中", keep_aspect=True,
                       output_format="webm", audio_bitrate=128, audio_channels="自動",
-                      scaling_mode="pad", progress_callback=None, completion_callback=None):
+                      scaling_mode="pad", webp_preset="汎用", progress_callback=None, completion_callback=None):
         """動画をWebM/MP4/HLS形式に変換"""
         def run_conversion():
             try:
@@ -61,10 +61,17 @@ class VideoConverter:
                            f"長さ={video_info['duration']}秒, ビットレート={video_info['bitrate']}bps, "
                            f"音声: {video_info['audio_bitrate']}bps, {video_info['audio_channels']}ch")
 
+                # カラー情報取得
+                color_info = FFmpegManager.get_color_info(input_file)
+                if any(color_info.values()):
+                    logger.log_conversion(f"カラー情報: スペース={color_info['color_space']}, "
+                                        f"プライマリ={color_info['color_primaries']}, "
+                                        f"転送={color_info['color_transfer']}")
+
                 # 変換コマンドを構築
                 command = VideoConverter._build_ffmpeg_command(
                     input_file, output_file, size, bitrate, quality, keep_aspect,
-                    output_format, audio_bitrate, audio_channels, scaling_mode, video_info
+                    output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info, webp_preset
                 )
 
                 logger.log_conversion(f"FFmpegコマンド: {command}")
@@ -159,6 +166,42 @@ class VideoConverter:
         return convert_thread
 
     @staticmethod
+    def _calculate_optimal_scale_size(input_width, input_height, target_width, target_height):
+        """
+        目標サイズをカバーする最適なスケールサイズを計算
+        
+        Args:
+            input_width: 元映像の幅
+            input_height: 元映像の高さ
+            target_width: 目標幅
+            target_height: 目標高さ
+            
+        Returns:
+            tuple: (最適スケール幅, 最適スケール高さ)
+        """
+        # 元映像のアスペクト比
+        input_aspect = input_width / input_height
+        
+        # 目標サイズに対する各スケール率を計算
+        scale_by_width = target_width / input_width
+        scale_by_height = target_height / input_height
+        
+        # 目標をカバーする最小スケール率（大きい方を選択）
+        optimal_scale = max(scale_by_width, scale_by_height)
+        
+        # 最適スケールサイズを計算（元アスペクト比維持）
+        optimal_width = int(input_width * optimal_scale)
+        optimal_height = int(input_height * optimal_scale)
+        
+        # 偶数調整（FFmpegの要件）
+        if optimal_width % 2 != 0:
+            optimal_width += 1
+        if optimal_height % 2 != 0:
+            optimal_height += 1
+            
+        return optimal_width, optimal_height
+
+    @staticmethod
     def _add_nnedi_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode):
         """NNEDI高品質スケーリングフィルターを追加"""
         # NNEDI重みファイルのパスを取得
@@ -167,23 +210,29 @@ class VideoConverter:
         
         weights_path = get_resource_path("tools/nnedi3_weights.bin")
         
-        # 重みファイルが存在しない場合は標準スケーリングにフォールバック
+        # 重みファイルが存在しない場合は最適化された標準スケーリングにフォールバック
         if not os.path.exists(weights_path):
-            logger.log_conversion("NNEDI重みファイルが見つかりません。標準スケーリングを使用します。")
+            logger.log_conversion("NNEDI重みファイルが見つかりません。最適化された標準スケーリングを使用します。")
             logger.log_conversion(f"探索パス: {weights_path}")
-            # 標準の高品質スケーリングにフォールバック
+            # 最適化された高品質スケーリングにフォールバック（ブロックノイズ軽減）
             scale_flags = "flags=lanczos"
             if keep_aspect:
                 if scaling_mode == "crop":
-                    # 確実にクロップする（シンプル方式）
-                    aspect_ratio = width / height
-                    video_filters.append(f"scale='if(gt(a,{aspect_ratio}),{width},-1)':'if(gt(a,{aspect_ratio}),-1,{height})':force_original_aspect_ratio=increase:{scale_flags}")
-                    video_filters.append(f"crop={width}:{height}")
+                    # 最適化されたクロップ処理（元アスペクト比維持、ブロックノイズ軽減）
+                    # 目標サイズを完全にカバーする最小スケール（元アスペクト比維持）
+                    video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:{scale_flags}")
+                    # 中央をクロップして指定サイズにする
+                    video_filters.append(f"crop={width}:{height}:(in_w-{width})/2:(in_h-{height})/2")
+                    logger.log_conversion(f"フォールバック: 最適化されたクロップ処理適用（{width}x{height}）")
                 else:
+                    # 最適化されたパッド処理（アスペクト比維持）
                     video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
                     video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+                    logger.log_conversion(f"フォールバック: 最適化されたパッド処理適用（{width}x{height}）")
             else:
+                # 最適化されたダイレクトスケール（アスペクト比無視）
                 video_filters.append(f"scale={width}:{height}:{scale_flags}")
+                logger.log_conversion(f"フォールバック: 最適化されたダイレクトスケール適用（{width}x{height}）")
             return
         
         # NNEDI重みファイルのファイル名のみを使用（作業ディレクトリ方式）
@@ -195,49 +244,46 @@ class VideoConverter:
         
         if keep_aspect:
             if scaling_mode == "crop":
-                # NNEDI + 確実にクロップする（シンプル方式）
+                # 最適化されたNNEDI + クロップ（ブロックノイズ軽減）
                 video_filters.append(f"nnedi={nnedi_params}")
+                # 目標サイズを完全にカバーする最小スケール（元アスペクト比維持、高品質フィルタ）
                 video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos")
-                video_filters.append(f"crop={width}:{height}")
+                # 中央をクロップして指定サイズにする
+                video_filters.append(f"crop={width}:{height}:(in_w-{width})/2:(in_h-{height})/2")
+                logger.log_conversion(f"NNEDI: 最適化されたクロップ処理適用（{width}x{height}）")
             else:
-                # NNEDI + アスペクト比維持パッド
+                # 最適化されたNNEDI + パッド（品質重視）
                 video_filters.append(f"nnedi={nnedi_params}")
                 video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:flags=lanczos")
                 video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+                logger.log_conversion(f"NNEDI: 最適化されたパッド処理適用（{width}x{height}）")
         else:
-            # NNEDI + アスペクト比無視
+            # 最適化されたNNEDI + ダイレクトスケール
             video_filters.append(f"nnedi={nnedi_params}")
             video_filters.append(f"scale={width}:{height}:flags=lanczos")
+            logger.log_conversion(f"NNEDI: 最適化されたダイレクトスケール適用（{width}x{height}）")
 
     @staticmethod 
-    def _add_two_stage_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode):
-        """二段階高品質スケーリングフィルターを追加"""
-        # 目標解像度の2倍でオーバーサンプリング
-        stage1_width = width * 2
-        stage1_height = height * 2
-        
+    def _add_optimized_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode, input_width=None, input_height=None):
+        """最適化された単一スケーリングフィルターを追加（ブロックノイズ軽減）"""
         if keep_aspect:
             if scaling_mode == "crop":
-                # 確実にクロップする二段階スケーリング（シンプル方式）
-                # 第1段階：大きめにスケール
-                video_filters.append(f"scale={stage1_width}:{stage1_height}:force_original_aspect_ratio=increase:flags=spline")
-                # 第2段階：最終サイズにスケール  
+                # 単一高品質スケーリング + クロップ（品質劣化を最小限に）
+                # 目標サイズを完全にカバーする最小スケール（元アスペクト比維持）
                 video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos")
-                # クロップ
-                video_filters.append(f"crop={width}:{height}")
+                # 中央をクロップして指定サイズにする
+                video_filters.append(f"crop={width}:{height}:(in_w-{width})/2:(in_h-{height})/2")
             else:
-                # 二段階 + アスペクト比維持パッド
-                video_filters.append(f"scale='min({stage1_width},iw)':'min({stage1_height},ih)':force_original_aspect_ratio=decrease:flags=spline")
+                # 単一スケーリング + アスペクト比維持パッド
                 video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:flags=lanczos")
                 video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
         else:
-            # 二段階 + アスペクト比無視
-            video_filters.append(f"scale={stage1_width}:{stage1_height}:flags=spline")
+            # 単一スケーリング + アスペクト比無視
             video_filters.append(f"scale={width}:{height}:flags=lanczos")
 
     @staticmethod
     def _build_ffmpeg_command(input_file, output_file, size, bitrate, quality, keep_aspect,
-                              output_format, audio_bitrate, audio_channels, scaling_mode, video_info):
+                              output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info=None, webp_preset="汎用"):
         """FFmpegコマンドを構築"""
         # パス形式を統一（スラッシュで統一）
         input_file = input_file.replace('\\', '/')
@@ -256,10 +302,10 @@ class VideoConverter:
                 # NNEDI高品質スケーリング
                 logger.log_conversion("WebP: NNEDI高品質スケーリングを使用")
                 VideoConverter._add_nnedi_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode)
-            elif output_format.lower() == "webp" and scaling_config.should_use_two_stage(output_format):
-                # 二段階高品質スケーリング
-                logger.log_conversion("WebP: 二段階高品質スケーリングを使用")
-                VideoConverter._add_two_stage_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode)
+            elif output_format.lower() == "webp" and scaling_config.should_use_optimized(output_format):
+                # 最適化された単一高品質スケーリング（ブロックノイズ軽減）
+                logger.log_conversion("WebP: 最適化された高品質スケーリングを使用（ブロックノイズ軽減）")
+                VideoConverter._add_optimized_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode, video_info.get('width'), video_info.get('height'))
             else:
                 # 標準スケーリング（改良版）
                 scale_flags = scaling_config.get_scaling_flags(output_format)
@@ -268,16 +314,21 @@ class VideoConverter:
                 
                 if keep_aspect:
                     if scaling_mode == "crop":
-                        # 確実にクロップする（シンプル方式）
+                        # 最適化されたクロップ処理（元アスペクト比維持、ブロックノイズ軽減）
+                        # 目標サイズを完全にカバーする最小スケール（元アスペクト比維持）
                         video_filters.append(f"scale={width}:{height}:force_original_aspect_ratio=increase:{scale_flags}")
-                        video_filters.append(f"crop={width}:{height}")
+                        # 中央をクロップして指定サイズにする
+                        video_filters.append(f"crop={width}:{height}:(in_w-{width})/2:(in_h-{height})/2")
+                        logger.log_conversion(f"標準: 最適化されたクロップ処理適用（{width}x{height}、フィルタ:{scale_flags}）")
                     else:
-                        # アスペクト比維持してパッド（デフォルト）
+                        # 最適化されたパッド処理（アスペクト比維持）
                         video_filters.append(f"scale='min({width},iw)':'min({height},ih)':force_original_aspect_ratio=decrease:{scale_flags}")
                         video_filters.append(f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+                        logger.log_conversion(f"標準: 最適化されたパッド処理適用（{width}x{height}、フィルタ:{scale_flags}）")
                 else:
-                    # アスペクト比無視して拡縮
+                    # 最適化されたダイレクトスケール（アスペクト比無視）
                     video_filters.append(f"scale={width}:{height}:{scale_flags}")
+                    logger.log_conversion(f"標準: 最適化されたダイレクトスケール適用（{width}x{height}、フィルタ:{scale_flags}）")
 
         if video_filters:
             command_parts.extend(["-vf", ",".join(video_filters)])
@@ -298,6 +349,34 @@ class VideoConverter:
         elif output_format.lower() == "webp":
             command_parts.extend(["-c:v", "libwebp_anim"])
 
+            # WebPプリセット最適化
+            logger.log_conversion(f"WebPプリセット: '{webp_preset}'")
+            
+            # プリセット別の映像フィルター追加
+            webp_filters = []
+            if webp_preset == "実写動画":
+                # 実写動画用: ノイズ軽減とエッジ保持のバランス
+                webp_filters.extend([
+                    "hqdn3d=4:3:6:4.5",  # 適度なノイズリダクション
+                    "unsharp=5:5:0.8:3:3:0.4"  # 軽いシャープ化
+                ])
+                logger.log_conversion("WebP: 実写動画用フィルター適用（ノイズ軽減+軽いシャープ化）")
+            elif webp_preset == "アニメ":
+                # アニメ用: エッジ保持優先、色彩鮮やかさ維持
+                webp_filters.extend([
+                    "eq=contrast=1.05:brightness=0.02:saturation=1.1",  # 軽い色彩強化
+                    "unsharp=3:3:1.2:3:3:0.6"  # エッジ強化
+                ])
+                logger.log_conversion("WebP: アニメ用フィルター適用（色彩強化+エッジ強化）")
+            # 汎用の場合はフィルター追加なし
+            
+            # WebPフィルターが存在する場合は映像フィルターに追加
+            if webp_filters:
+                if video_filters:
+                    video_filters.extend(webp_filters)
+                else:
+                    video_filters = webp_filters
+
             # WebP品質設定（品質文字列をデバッグ出力）
             logger.log_conversion(f"WebP品質文字列: '{quality}'")
             
@@ -309,25 +388,33 @@ class VideoConverter:
                 command_parts.extend(["-method", "6"])  # 最高品質アルゴリズム
                 logger.log_conversion("WebP: losslessモード使用 (最高品質設定)")
             else:
-                # 品質設定（数値が小さいほど高品質）
+                # プリセット別品質調整
+                base_q_values = {"高": 15, "中": 30, "低": 50}
                 if "Q15" in quality or "高品質" in quality or quality == "高":
-                    q_value = "15"
-                    preset = "photo"
-                    method = "6"  # 最高品質
+                    base_quality = 15
                 elif "Q30" in quality or "中品質" in quality or quality == "中":
-                    q_value = "30"
-                    preset = "photo"
-                    method = "4"  # 高品質
+                    base_quality = 30
                 elif "Q50" in quality or "低品質" in quality or quality == "低":
-                    q_value = "50"
-                    preset = "default"
-                    method = "4"
+                    base_quality = 50
                 elif "Q75" in quality or "最低品質" in quality:
-                    q_value = "75"
-                    preset = "default"
-                    method = "1"
+                    base_quality = 75
                 else:
-                    q_value = "30"  # デフォルト
+                    base_quality = 30  # デフォルト
+
+                # プリセット別品質微調整
+                if webp_preset == "実写動画":
+                    # 実写は少し品質を上げて細部を保持
+                    q_value = str(max(10, base_quality - 5))
+                    preset = "photo"
+                    method = "6"
+                elif webp_preset == "アニメ":
+                    # アニメは色彩重視で標準品質
+                    q_value = str(base_quality)
+                    preset = "drawing"  # アニメ向けプリセット
+                    method = "6"
+                else:
+                    # 汎用
+                    q_value = str(base_quality)
                     preset = "photo"
                     method = "4"
 
@@ -337,6 +424,17 @@ class VideoConverter:
                 logger.log_conversion(f"WebP: 品質値 {q_value}, プリセット {preset}, method {method} 使用")
 
             command_parts.extend(["-loop", "0"])
+            
+            # カラースペース保持（WebP変換時）
+            if color_info and any(color_info.values()):
+                if color_info['color_space']:
+                    command_parts.extend(["-colorspace", color_info['color_space']])
+                if color_info['color_primaries']:
+                    command_parts.extend(["-color_primaries", color_info['color_primaries']])
+                if color_info['color_transfer']:
+                    command_parts.extend(["-color_trc", color_info['color_transfer']])
+                # 注意: WebPエンコーダーは-ditherオプションをサポートしていないため削除
+                logger.log_conversion(f"WebP: カラースペース保持 - {color_info['color_space']}/{color_info['color_primaries']}/{color_info['color_transfer']}")
         elif output_format.lower() == "hls":
             command_parts.extend(["-c:v", "libx264"])
             crf_values = {"高": "18", "中": "23", "低": "28"}

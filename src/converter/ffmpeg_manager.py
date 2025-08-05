@@ -172,3 +172,61 @@ class FFmpegManager:
                 'audio_channels': 0,
                 'audio_sample_rate': 0
             }
+
+    @staticmethod
+    def get_color_info(input_file):
+        """動画ファイルのカラー情報を取得"""
+        try:
+            # FFprobeでカラー情報を取得
+            color_command = f'"{FFPROBE_EXE}" -v error -select_streams v:0 -show_entries stream=color_space,color_primaries,color_transfer -of csv=p=0 "{input_file}"'
+
+            # プラットフォーム別でウィンドウ非表示設定
+            startupinfo = None
+            creation_flags = 0
+            if platform.system() == "Windows":
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startupinfo.wShowWindow = subprocess.SW_HIDE
+                creation_flags = subprocess.CREATE_NO_WINDOW
+
+            result = subprocess.run(
+                color_command,
+                shell=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                encoding='utf-8',
+                errors='replace',
+                startupinfo=startupinfo,
+                creationflags=creation_flags
+            )
+
+            color_info = {
+                'color_space': None,
+                'color_primaries': None,
+                'color_transfer': None
+            }
+
+            # カラー情報の解析
+            if result.returncode == 0 and result.stdout:
+                parts = result.stdout.strip().split(',')
+                if len(parts) >= 3:
+                    color_space = parts[0] if parts[0] and parts[0] != 'N/A' else None
+                    color_primaries = parts[1] if parts[1] and parts[1] != 'N/A' else None
+                    color_transfer = parts[2] if parts[2] and parts[2] != 'N/A' else None
+
+                    color_info.update({
+                        'color_space': color_space,
+                        'color_primaries': color_primaries,
+                        'color_transfer': color_transfer
+                    })
+
+            return color_info
+
+        except Exception as e:
+            logger.log(f"カラー情報取得エラー: {str(e)}", "ERROR")
+            return {
+                'color_space': None,
+                'color_primaries': None,
+                'color_transfer': None
+            }
