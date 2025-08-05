@@ -154,4 +154,10 @@ echo The entire folder can be copied to any Windows computer
 echo and will run without requiring Python installation.
 echo.
 
+echo Cleaning up temporary files...
+if exist "%PORTABLE_DIR%\nul" (
+    del /q "%PORTABLE_DIR%\nul" >nul 2>&1
+    echo Removed nul file created by cross-platform execution
+)
+
 pause

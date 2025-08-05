@@ -35,6 +35,9 @@ class MainApplication:
         self.create_widgets()
         self.setup_initial_state()
         
+        # クリーンアップ処理
+        self.cleanup_temporary_files()
+        
         # 終了時処理を設定
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
@@ -375,3 +378,27 @@ class MainApplication:
                 subprocess.run(["xdg-open", LOG_DIR])
         except Exception as e:
             messagebox.showerror("エラー", f"ログフォルダを開けませんでした: {str(e)}")
+
+    def cleanup_temporary_files(self):
+        """一時ファイルのクリーンアップ"""
+        try:
+            # アプリケーションのルートディレクトリを取得
+            import sys
+            if getattr(sys, 'frozen', False):
+                # EXE版の場合
+                app_dir = os.path.dirname(sys.executable)
+            else:
+                # 通常のPython実行の場合
+                app_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            
+            # nulファイルが存在する場合は削除
+            nul_file = os.path.join(app_dir, 'nul')
+            if os.path.exists(nul_file):
+                try:
+                    os.remove(nul_file)
+                    logger.log("一時ファイル 'nul' を削除しました", "INFO")
+                except Exception as e:
+                    logger.log(f"一時ファイル削除エラー: {e}", "WARNING")
+                    
+        except Exception as e:
+            logger.log(f"クリーンアップ処理エラー: {e}", "WARNING")
