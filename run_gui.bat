@@ -4,12 +4,39 @@ chcp 65001 >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 
 set "SCRIPT_DIR=%~dp0"
 
-:: Try dist\VideoConverter first (build_portable.bat output)
+:: Try dist\VideoConverter with embedded Python first (build_portable.bat with embedded Python)
+if exist "%SCRIPT_DIR%dist\VideoConverter\python-portable\python.exe" (
+    echo Starting from dist\VideoConverter with embedded Python...
+    cd /d "%SCRIPT_DIR%dist\VideoConverter"
+    set "GUI_MODE=1"
+    if exist "python-portable\pythonw.exe" (
+        start "" "python-portable\pythonw.exe" "main.pyw"
+    ) else (
+        start "" "python-portable\python.exe" "main.py" --gui
+    )
+    goto :end
+)
+
+:: Try dist\VideoConverter with venv (build_portable.bat fallback)
 if exist "%SCRIPT_DIR%dist\VideoConverter\venv\Scripts\pythonw.exe" (
-    echo Starting from dist\VideoConverter...
+    echo Starting from dist\VideoConverter with venv...
     cd /d "%SCRIPT_DIR%dist\VideoConverter"
     set "GUI_MODE=1"
     start "" "venv\Scripts\pythonw.exe" "main.pyw"
+    goto :end
+)
+
+:: Try current directory with embedded Python
+if exist "%SCRIPT_DIR%python-portable\python.exe" (
+    echo Starting from current directory with embedded Python...
+    set "GUI_MODE=1"
+    set "PATH=%SCRIPT_DIR%python-portable;%PATH%"
+    set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
+    if exist "%SCRIPT_DIR%python-portable\pythonw.exe" (
+        start "" "%SCRIPT_DIR%python-portable\pythonw.exe" "%SCRIPT_DIR%main.pyw"
+    ) else (
+        start "" "%SCRIPT_DIR%python-portable\python.exe" "%SCRIPT_DIR%main.py" --gui
+    )
     goto :end
 )
 

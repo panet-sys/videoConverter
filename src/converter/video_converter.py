@@ -289,7 +289,8 @@ class VideoConverter:
         input_file = input_file.replace('\\', '/')
         output_file = output_file.replace('\\', '/')
 
-        command_parts = [f'"{FFMPEG_EXE}"', "-y", "-i", f'"{input_file}"']
+        ffmpeg_path = FFmpegManager.get_ffmpeg_path()
+        command_parts = [f'"{ffmpeg_path}"', "-y", "-i", f'"{input_file}"']
 
         # 映像フィルター設定
         video_filters = []

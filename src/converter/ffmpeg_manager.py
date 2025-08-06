@@ -9,32 +9,106 @@ import zipfile
 import shutil
 import traceback
 import platform
+import sys
+import tempfile
 
 from ..utils.config import FFMPEG_EXE, FFPROBE_EXE, FFMPEG_DIR, TOOLS_DIR, FFMPEG_DOWNLOAD_URL
 from ..utils.logger import logger
 
 
 class FFmpegManager:
+    # 内蔵FFmpegバイナリの一時展開パス
+    _embedded_ffmpeg_path = None
+    _embedded_ffprobe_path = None
+    
+    @staticmethod
+    def _extract_embedded_binaries():
+        """PyInstallerで内蔵されたFFmpegバイナリを一時展開"""
+        if not getattr(sys, 'frozen', False):
+            return False  # PyInstallerで実行されていない場合
+            
+        try:
+            # PyInstallerの一時ディレクトリ
+            bundle_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+            
+            # 内蔵FFmpegバイナリのパス
+            embedded_ffmpeg = os.path.join(bundle_dir, 'ffmpeg', 'ffmpeg.exe')
+            embedded_ffprobe = os.path.join(bundle_dir, 'ffmpeg', 'ffprobe.exe')
+            
+            if os.path.exists(embedded_ffmpeg) and os.path.exists(embedded_ffprobe):
+                # 一時ディレクトリに展開
+                temp_dir = tempfile.mkdtemp(prefix='video_converter_ffmpeg_')
+                temp_ffmpeg = os.path.join(temp_dir, 'ffmpeg.exe')
+                temp_ffprobe = os.path.join(temp_dir, 'ffprobe.exe')
+                
+                shutil.copy2(embedded_ffmpeg, temp_ffmpeg)
+                shutil.copy2(embedded_ffprobe, temp_ffprobe)
+                
+                FFmpegManager._embedded_ffmpeg_path = temp_ffmpeg
+                FFmpegManager._embedded_ffprobe_path = temp_ffprobe
+                
+                logger.log(f"内蔵FFmpegを一時展開: {temp_dir}")
+                return True
+                
+        except Exception as e:
+            logger.log(f"内蔵FFmpeg展開エラー: {e}", "WARNING")
+            
+        return False
+    
+    @staticmethod
+    def get_ffmpeg_path():
+        """FFmpegの実行パスを取得（内蔵版優先）"""
+        # 内蔵版を優先
+        if FFmpegManager._embedded_ffmpeg_path and os.path.exists(FFmpegManager._embedded_ffmpeg_path):
+            return FFmpegManager._embedded_ffmpeg_path
+            
+        # 通常の外部ファイル
+        if os.path.exists(FFMPEG_EXE):
+            return FFMPEG_EXE
+            
+        # 内蔵版の展開を試行
+        if FFmpegManager._extract_embedded_binaries():
+            return FFmpegManager._embedded_ffmpeg_path
+            
+        return FFMPEG_EXE  # フォールバック
+    
+    @staticmethod
+    def get_ffprobe_path():
+        """FFprobeの実行パスを取得（内蔵版優先）"""
+        # 内蔵版を優先
+        if FFmpegManager._embedded_ffprobe_path and os.path.exists(FFmpegManager._embedded_ffprobe_path):
+            return FFmpegManager._embedded_ffprobe_path
+            
+        # 通常の外部ファイル
+        if os.path.exists(FFPROBE_EXE):
+            return FFPROBE_EXE
+            
+        # 内蔵版の展開を試行
+        if FFmpegManager._extract_embedded_binaries():
+            return FFmpegManager._embedded_ffprobe_path
+            
+        return FFPROBE_EXE  # フォールバック
+
     @staticmethod
     def check_ffmpeg():
-        """FFmpegが利用可能かチェック"""
-        ffmpeg_exists = os.path.exists(FFMPEG_EXE)
-        ffprobe_exists = os.path.exists(FFPROBE_EXE)
+        """FFmpegが利用可能かチェック（内蔵版優先）"""
+        ffmpeg_path = FFmpegManager.get_ffmpeg_path()
+        ffprobe_path = FFmpegManager.get_ffprobe_path()
         
-        print(f"FFmpeg確認: {FFMPEG_EXE} -> {'✓' if ffmpeg_exists else '✗'}")
-        print(f"FFprobe確認: {FFPROBE_EXE} -> {'✓' if ffprobe_exists else '✗'}")
+        ffmpeg_exists = os.path.exists(ffmpeg_path)
+        ffprobe_exists = os.path.exists(ffprobe_path)
         
-        # ディレクトリ構造の確認（デバッグ用）
-        if not ffmpeg_exists or not ffprobe_exists:
-            ffmpeg_dir = os.path.dirname(FFMPEG_EXE)
-            if os.path.exists(ffmpeg_dir):
-                print(f"FFmpegディレクトリ内容: {os.listdir(ffmpeg_dir)}")
+        if getattr(sys, 'frozen', False):
+            # EXE版では内蔵バイナリの状態を表示
+            if ffmpeg_exists and ffprobe_exists:
+                logger.log("内蔵FFmpegを使用中")
+                return True
             else:
-                print(f"FFmpegディレクトリが存在しません: {ffmpeg_dir}")
-                # 上位ディレクトリの確認
-                parent_dir = os.path.dirname(ffmpeg_dir)
-                if os.path.exists(parent_dir):
-                    print(f"親ディレクトリ内容: {os.listdir(parent_dir)}")
+                logger.log("内蔵FFmpegが見つかりません", "WARNING")
+        else:
+            # 開発版では従来の表示
+            print(f"FFmpeg確認: {ffmpeg_path} -> {'✓' if ffmpeg_exists else '✗'}")
+            print(f"FFprobe確認: {ffprobe_path} -> {'✓' if ffprobe_exists else '✗'}")
         
         return ffmpeg_exists and ffprobe_exists
 
@@ -111,8 +185,9 @@ class FFmpegManager:
     def get_video_info(input_file):
         """動画ファイルの情報を取得（映像・音声含む）"""
         try:
+            ffprobe_path = FFmpegManager.get_ffprobe_path()
             # FFprobeで映像情報を取得
-            video_command = f'"{FFPROBE_EXE}" -v error -select_streams v:0 -show_entries stream=width,height,duration,bit_rate -of csv=p=0 "{input_file}"'
+            video_command = f'"{ffprobe_path}" -v error -select_streams v:0 -show_entries stream=width,height,duration,bit_rate -of csv=p=0 "{input_file}"'
 
             # プラットフォーム別でウィンドウ非表示設定
             startupinfo = None
@@ -137,7 +212,7 @@ class FFmpegManager:
             )
 
             # FFprobeで音声情報を取得
-            audio_command = f'"{FFPROBE_EXE}" -v error -select_streams a:0 -show_entries stream=bit_rate,channels,sample_rate -of csv=p=0 "{input_file}"'
+            audio_command = f'"{ffprobe_path}" -v error -select_streams a:0 -show_entries stream=bit_rate,channels,sample_rate -of csv=p=0 "{input_file}"'
 
             audio_result = subprocess.run(
                 audio_command,
@@ -209,8 +284,9 @@ class FFmpegManager:
     def get_color_info(input_file):
         """動画ファイルのカラー情報を取得"""
         try:
+            ffprobe_path = FFmpegManager.get_ffprobe_path()
             # FFprobeでカラー情報を取得
-            color_command = f'"{FFPROBE_EXE}" -v error -select_streams v:0 -show_entries stream=color_space,color_primaries,color_transfer -of csv=p=0 "{input_file}"'
+            color_command = f'"{ffprobe_path}" -v error -select_streams v:0 -show_entries stream=color_space,color_primaries,color_transfer -of csv=p=0 "{input_file}"'
 
             # プラットフォーム別でウィンドウ非表示設定
             startupinfo = None

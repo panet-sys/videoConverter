@@ -1,0 +1,38 @@
+FFmpeg License Information
+==========================
+
+This application includes FFmpeg, which is licensed under the LGPL v2.1.
+
+FFmpeg is a free and open-source software project consisting of a large suite
+of libraries and programs for handling video, audio, and other multimedia files
+and streams. At its core is the FFmpeg program itself, designed for command-line
+processing of video and audio files.
+
+License: LGPL v2.1 (Lesser General Public License version 2.1)
+Website: https://ffmpeg.org/
+Source Code: https://github.com/FFmpeg/FFmpeg
+
+The LGPL v2.1 license allows this software to be used in proprietary applications
+as long as the LGPL-licensed components (FFmpeg) remain separate and the user
+has the ability to upgrade/replace these components.
+
+FFmpeg Binaries:
+- ffmpeg.exe - Video/audio converter and streamer
+- ffprobe.exe - Multimedia stream analyzer
+
+These binaries are dynamically extracted and used at runtime, maintaining
+separation from the main application code in compliance with LGPL requirements.
+
+For the complete LGPL v2.1 license text, please visit:
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+FFmpeg Copyright Notice:
+Copyright (c) 2000-2024 the FFmpeg developers
+
+The FFmpeg team, including but not limited to:
+- Fabrice Bellard
+- Michael Niedermayer
+- And many other contributors
+
+This application dynamically uses FFmpeg binaries and does not modify or
+statically link with FFmpeg source code, maintaining compliance with LGPL terms.

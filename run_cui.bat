@@ -4,11 +4,32 @@ chcp 65001 >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 
 set "SCRIPT_DIR=%~dp0"
 
-:: Try dist\VideoConverter first (build_portable.bat output)
+:: Try dist\VideoConverter with embedded Python first (build_portable.bat with embedded Python)
+if exist "%SCRIPT_DIR%dist\VideoConverter\python-portable\python.exe" (
+    echo Starting from dist\VideoConverter with embedded Python...
+    cd /d "%SCRIPT_DIR%dist\VideoConverter"
+    set "PATH=%~dp0python-portable;%PATH%"
+    set "PYTHONPATH=%~dp0src;%PYTHONPATH%"
+    "python-portable\python.exe" "main.py"
+    pause
+    goto :end
+)
+
+:: Try dist\VideoConverter with venv (build_portable.bat fallback)
 if exist "%SCRIPT_DIR%dist\VideoConverter\venv\Scripts\python.exe" (
-    echo Starting from dist\VideoConverter...
+    echo Starting from dist\VideoConverter with venv...
     cd /d "%SCRIPT_DIR%dist\VideoConverter"
     "venv\Scripts\python.exe" "main.py"
+    pause
+    goto :end
+)
+
+:: Try current directory with embedded Python
+if exist "%SCRIPT_DIR%python-portable\python.exe" (
+    echo Starting from current directory with embedded Python...
+    set "PATH=%SCRIPT_DIR%python-portable;%PATH%"
+    set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
+    "%SCRIPT_DIR%python-portable\python.exe" "%SCRIPT_DIR%main.py"
     pause
     goto :end
 )

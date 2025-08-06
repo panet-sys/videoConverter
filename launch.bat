@@ -33,7 +33,10 @@ goto :end
 
 :auto_setup
 echo Auto setup mode...
-if exist "%SCRIPT_DIR%python-portable\python.exe" (
+if exist "%SCRIPT_DIR%dist\VideoConverter\python-portable\python.exe" (
+    echo Portable version found in dist. Starting GUI mode...
+    call "%SCRIPT_DIR%run_gui.bat"
+) else if exist "%SCRIPT_DIR%python-portable\python.exe" (
     echo Portable version found. Starting GUI mode...
     call "%SCRIPT_DIR%run_gui.bat"
 ) else (

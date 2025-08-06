@@ -15,7 +15,7 @@ VIDEO_FILTER = " ".join([f"*{ext}" for ext in VIDEO_EXTENSIONS])
 
 class FileListPanel(ttk.LabelFrame):
     def __init__(self, parent, selection_callback):
-        super().__init__(parent, text="入力ファイル（ファイルやフォルダをドラッグ＆ドロップ可能）", padding=5)
+        super().__init__(parent, text="入力ファイル", padding=5)
         self.selection_callback = selection_callback
         self.files_to_convert = []
         self.create_widgets()
