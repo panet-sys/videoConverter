@@ -34,35 +34,52 @@ Python環境が不要で、初回実行時に自動セットアップされま�
 
 ## 🚀 クイックスタート
 
-#### 🚀 推奨方法（GUIモード - コンソールウィンドウなし）
-```bash
-# ワンクリック起動（推奨）
-launch.bat
-
-# または直接GUIモード起動
-run_gui.bat
-```
-
-#### 🔧 その他の起動方法
+### 開発環境での起動
 ```bash
 # 初回セットアップ（必要に応じて）
 setup_portable.bat
 
-# コンソールモード（デバッグ出力あり）
-run.bat
+# 推奨：GUIモード（コンソールウィンドウなし）
+run_gui.bat
 
-# EXEファイルビルド
-build_exe.bat
+# デバッグ時：コンソールモード（デバッグ出力あり）
+run.bat
 
 # 従来の方法（システムPython環境が必要）
 python main.py
 ```
 
-### 起動オプションの説明
-- **`launch.bat`**: 起動モード選択画面が表示される万能ランチャー
-- **`run_gui.bat`**: コンソールウィンドウを表示しないGUIモード（推奨）
-- **`run.bat`**: コンソールウィンドウ付きでデバッグ情報が見える
-- **`VideoConverter.exe`**: EXE版（ビルド後）
+### ポータブル版のビルド
+```bash
+# ポータブル版の作成（推奨）
+build_portable.bat
+
+# 旧方式（PyInstaller直接、現在は build_portable.bat にリダイレクト）
+build_exe.bat
+```
+
+## 📦 ビルド済みポータブル版の使用
+
+ビルド後、`dist/VideoConverter/`フォルダには以下のファイルが作成されます：
+
+### 起動方法（優先順）
+
+1. **`VideoConverter.exe`** ← **最優先（使いやすい）**
+   - PyInstaller製EXE、ワンクリック起動
+   - ※環境によってはビルドに失敗する場合があります
+
+2. **`VideoConverter_Simple.bat`** ← **確実に動作**
+   - シンプルなバッチファイルランチャー
+   - 全ての環境で動作保証
+
+3. **従来方式**
+   - `launch.bat`: venv環境での起動（コンソール表示）
+   - `launch_nogui.bat`: venv環境での起動（コンソール非表示）
+
+### ビルドの改善点
+- **自動フォールバック**: EXE作成失敗時は自動で代替手段を作成
+- **複数形式**: onefile/onedir形式の両方に対応
+- **確実性**: PyInstallerに依存しないバッチ版を常に作成
 
 ## 📖 使用方法
 
@@ -146,12 +163,15 @@ python main.py
 
 ```
 videoConverter/                 # プロジェクトルート
-├── 📄 起動ファイル
-│   ├── launch.bat             # ワンクリック起動（推奨）
+├── 📄 開発用起動ファイル
 │   ├── setup_portable.bat     # 初回セットアップ  
-│   ├── run_gui.bat           # GUIモード実行
+│   ├── run_gui.bat           # GUIモード実行（推奨）
 │   ├── run.bat               # コンソールモード実行
-│   ├── build_exe.bat         # EXE版ビルド
+│   ├── build_portable.bat    # ポータブル版ビルド（推奨）
+│   ├── build_exe.bat         # ビルド（build_portable.batにリダイレクト）
+│   ├── launcher.py           # PyInstaller用ランチャー
+│   ├── launcher.spec         # PyInstaller設定（onefile）
+│   ├── launcher_onedir.spec  # PyInstaller設定（onedir）
 │   └── main.py               # メインプログラム
 ├── 📖 ドキュメント
 │   ├── README.md             # 使用方法（このファイル）
@@ -171,15 +191,52 @@ videoConverter/                 # プロジェクトルート
 │       └── utils/           # ユーティリティ
 ├── 🛠️ 外部ツール
 │   └── tools/               # FFmpegバイナリ
-├── 📦 配布版（ビルド後）
-│   └── dist/                # EXE版・配布パッケージ
-└── 🐍 ポータブル環境（自動作成）
-    └── python-portable/     # Python埋め込み版
+└── 📦 配布版（ビルド後）
+    └── dist/VideoConverter/ # ポータブル版パッケージ
+        ├── VideoConverter.exe        # PyInstaller EXE（最優先）
+        ├── VideoConverter_Simple.bat # 確実動作バッチ
+        ├── launch.bat              # venv起動（コンソール表示）
+        ├── launch_nogui.bat        # venv起動（コンソール非表示）
+        ├── simple_launcher.py      # Python軽量ランチャー
+        ├── setup.bat               # 環境確認
+        ├── README.txt              # 使用方法
+        ├── venv/                   # Python仮想環境
+        ├── src/                    # ソースコード
+        ├── config/                 # 設定ファイル
+        ├── tools/                  # FFmpegバイナリ
+        ├── input/                  # 入力フォルダ
+        └── output/                 # 出力フォルダ
 ```
 
 ## ❓ トラブルシューティング
 
 ### よくある問題と解決法
+
+#### ビルド・起動に関する問題
+
+#### VideoConverter.exeが作成されない / 起動しない
+**症状**: PyInstallerでのEXE作成が失敗、またはEXEが起動しない  
+**解決法**: 
+1. **`VideoConverter_Simple.bat`を使用** ← **最も確実**
+2. `launch.bat` または `launch_nogui.bat` を使用
+3. `simple_launcher.py` をPythonで実行
+4. 詳細なエラー確認：`create_launcher_exe.bat` を手動実行してログ確認
+
+#### Python環境エラー
+**症状**: 「Python仮想環境が見つかりません」  
+**解決法**: 
+1. `setup.bat` を実行して環境確認
+2. `build_portable.bat` を再実行
+3. `venv` フォルダが存在するか確認
+
+#### 別環境で動作しない
+**症状**: ビルドしたポータブル版が他のPCで起動しない  
+**解決法**: 
+1. **`VideoConverter_Simple.bat`から試す** ← **推奨**
+2. 対象PCにVC++ Redistributableが必要な場合がある
+3. `dist/VideoConverter` フォルダ全体をコピーする
+
+### アプリケーション動作の問題
 
 #### FFmpegが見つからない
 **症状**: 「FFmpegが見つかりません」というエラーメッセージ  
@@ -204,6 +261,11 @@ videoConverter/                 # プロジェクトルート
 #### 圧縮結果が表示されない
 **症状**: 変換完了後に圧縮結果が表示されない  
 **解決法**: 変換が正常に完了したファイルのみ集計されます。エラーが発生した場合は表示されません
+
+### 起動方法の使い分け
+- **通常使用**: `VideoConverter.exe` → `VideoConverter_Simple.bat`
+- **デバッグ**: `launch.bat` （コンソール出力確認）
+- **問題調査**: コンソール版で詳細ログ確認
 
 ## 💡 よくある使用例
 

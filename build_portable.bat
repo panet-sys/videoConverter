@@ -112,12 +112,16 @@ echo This is a portable version of Video Converter. >> "%PORTABLE_DIR%\README.tx
 echo No installation required - everything is included! >> "%PORTABLE_DIR%\README.txt"
 echo. >> "%PORTABLE_DIR%\README.txt"
 echo HOW TO START: >> "%PORTABLE_DIR%\README.txt"
-echo Double-click VideoConverter.exe to start the application >> "%PORTABLE_DIR%\README.txt"
+echo 1. Double-click VideoConverter.exe ^(if available^) >> "%PORTABLE_DIR%\README.txt"
+echo 2. Or double-click VideoConverter_Simple.bat >> "%PORTABLE_DIR%\README.txt"
+echo 3. Or use launch.bat / launch_nogui.bat >> "%PORTABLE_DIR%\README.txt"
 echo. >> "%PORTABLE_DIR%\README.txt"
-echo Other Files: >> "%PORTABLE_DIR%\README.txt"
-echo - VideoConverter.exe: Main application ^(click to start^) >> "%PORTABLE_DIR%\README.txt"
+echo Launcher Files: >> "%PORTABLE_DIR%\README.txt"
+echo - VideoConverter.exe: PyInstaller EXE ^(preferred, if available^) >> "%PORTABLE_DIR%\README.txt"
+echo - VideoConverter_Simple.bat: Simple batch launcher ^(always works^) >> "%PORTABLE_DIR%\README.txt"
 echo - launch.bat: Alternative launcher with console window >> "%PORTABLE_DIR%\README.txt"
 echo - launch_nogui.bat: Alternative launcher without console >> "%PORTABLE_DIR%\README.txt"
+echo - simple_launcher.py: Python-based simple launcher >> "%PORTABLE_DIR%\README.txt"
 echo - setup.bat: Check and verify the setup >> "%PORTABLE_DIR%\README.txt"
 echo. >> "%PORTABLE_DIR%\README.txt"
 echo Folders: >> "%PORTABLE_DIR%\README.txt"
@@ -130,7 +134,18 @@ echo - output/: Default output folder >> "%PORTABLE_DIR%\README.txt"
 
 echo.
 echo Creating EXE launcher for easy user access...
+echo If the standard build fails, we'll try alternative methods...
 call create_launcher_exe.bat auto
+if not exist "%PORTABLE_DIR%\VideoConverter.exe" (
+    echo.
+    echo Standard onefile build failed, trying onedir build...
+    call create_launcher_exe_onedir.bat auto
+)
+
+echo.
+echo Creating simple launcher alternatives...
+call create_simple_exe.bat auto >nul
+
 echo EXE creation process completed.
 
 deactivate

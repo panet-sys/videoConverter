@@ -34,7 +34,9 @@ if errorlevel 1 (
 )
 
 echo Building launcher executable...
-python -m PyInstaller launcher.spec --clean --distpath "%PORTABLE_DIR%" --workpath build_launcher
+echo Command: python -m PyInstaller launcher.spec --clean --distpath "%PORTABLE_DIR%" --workpath build_launcher
+
+python -m PyInstaller launcher.spec --clean --distpath "%PORTABLE_DIR%" --workpath build_launcher --log-level DEBUG
 
 if exist "%PORTABLE_DIR%\VideoConverter.exe" (
     echo SUCCESS: VideoConverter.exe created
@@ -44,12 +46,36 @@ if exist "%PORTABLE_DIR%\VideoConverter.exe" (
     )
 ) else (
     echo FAILED: VideoConverter.exe was not created
+    echo.
     echo Checking for issues...
+    echo 1. Build directory contents:
     if exist "build_launcher" (
-        echo Build directory found, checking contents...
-        dir build_launcher
+        dir /s build_launcher
     ) else (
-        echo Build directory not found - PyInstaller may have failed
+        echo Build directory not found - PyInstaller may have failed completely
+    )
+    echo.
+    echo 2. Dist directory contents:
+    if exist "%PORTABLE_DIR%" (
+        dir "%PORTABLE_DIR%"
+    ) else (
+        echo Dist directory not found
+    )
+    echo.
+    echo 3. Checking launcher.py exists:
+    if exist "launcher.py" (
+        echo launcher.py found
+    ) else (
+        echo ERROR: launcher.py not found in current directory!
+        dir *.py
+    )
+    echo.
+    echo 4. Checking launcher.spec exists:
+    if exist "launcher.spec" (
+        echo launcher.spec found
+    ) else (
+        echo ERROR: launcher.spec not found!
+        dir *.spec
     )
     echo.
     echo Users can still use launch.bat or launch_nogui.bat to start the application.

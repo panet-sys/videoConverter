@@ -59,9 +59,14 @@ def main():
     
     try:
         # venv環境でmain.pywを実行（コンソールウィンドウなし）
-        subprocess.run([venv_python, main_script], 
-                      creationflags=subprocess.CREATE_NO_WINDOW,
-                      check=True)
+        # Windows固有のフラグはWindowsでのみ使用
+        import platform
+        if platform.system() == "Windows":
+            result = subprocess.run([venv_python, main_script], 
+                                  creationflags=subprocess.CREATE_NO_WINDOW,
+                                  check=True)
+        else:
+            result = subprocess.run([venv_python, main_script], check=True)
         return 0
     except subprocess.CalledProcessError as e:
         import tkinter as tk
