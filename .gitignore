@@ -31,7 +31,6 @@ desktop.ini
 # ビルド関連
 build/
 dist/
-*.spec
 *.egg-info/
 
 # パッケージング関連
