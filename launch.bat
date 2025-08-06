@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+chcp 65001 >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 :: Video Converter - One-Click Launcher
 :: Double-click this file to start
 
@@ -17,7 +17,7 @@ set /p mode="Select mode (1-3): "
 set "SCRIPT_DIR=%~dp0"
 
 if "%mode%"=="1" goto :gui_mode
-if "%mode%"=="2" goto :console_mode  
+if "%mode%"=="2" goto :console_mode
 if "%mode%"=="3" goto :auto_setup
 goto :gui_mode
 

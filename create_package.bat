@@ -71,7 +71,7 @@ if exist "%PACKAGE_NAME%.zip" (
     echo =====================================
     echo.
     echo Package: %PACKAGE_NAME%.zip
-    echo Size: 
+    echo Size:
     for %%A in ("%PACKAGE_NAME%.zip") do echo   %%~zA bytes
     echo.
     echo Ready for distribution!

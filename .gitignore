@@ -6,6 +6,9 @@ conversion_log.txt
 config/*_backup.json
 config/*_clean.json
 
+# ユーザープリセット（個人設定のため除外）
+config/user-presets.json
+
 # 一時ファイル
 *.tmp
 *.temp

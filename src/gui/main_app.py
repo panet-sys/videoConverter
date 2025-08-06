@@ -26,7 +26,15 @@ class MainApplication:
         self.conversion_thread = None
         self.files_to_convert = []
         self.current_file_index = 0
+        self.selected_file_index = None  # 単体モード用の選択ファイルインデックス
         self.current_video_info = None
+        
+        # 圧縮結果集計用
+        self.conversion_stats = {
+            'total_original_size': 0,
+            'total_output_size': 0,
+            'processed_files': 0
+        }
 
         # ロガーにGUIコールバックを設定
         logger.set_gui_callback(self.add_log)
@@ -90,7 +98,7 @@ class MainApplication:
         self.root.after(500, self.refresh_extension_states)
 
         # 進捗パネル
-        self.progress_panel = ProgressPanel(main_frame, self.start_conversion, self.cancel_conversion)
+        self.progress_panel = ProgressPanel(main_frame, self.start_conversion, self.cancel_conversion, self.on_mode_changed)
         self.progress_panel.pack(fill=tk.X, padx=5, pady=(5, 10))
 
     def setup_initial_state(self):
@@ -112,14 +120,26 @@ class MainApplication:
         else:
             logger.log(f"FFmpegを検出")
 
-    def on_file_select(self, selected_files):
+    def on_file_select(self, selected_files, selected_index=None):
         """ファイル選択時の処理"""
         self.files_to_convert = selected_files
+        self.selected_file_index = selected_index if selected_index is not None else (0 if selected_files else None)
 
-        # 選択されたファイルがある場合は最初のファイルの情報を表示
+        # 選択されたファイルがある場合
         if selected_files:
+            # モードに応じて情報表示を切り替え
+            is_batch_mode = self.progress_panel.get_batch_mode()
+            if is_batch_mode:
+                # バッチモード: 全ファイル情報を表示
+                self.info_panel.display_batch_info(selected_files)
+            else:
+                # 単体モード: 選択されたファイル情報を表示
+                self.info_panel.display_batch_info(selected_files, self.selected_file_index)
+                
+            # 詳細な動画情報は最初のファイルから取得（サイズ予測用）
             first_file = selected_files[0]
             self.display_video_info(first_file)
+            
             # 変換ボタンを有効化
             self.progress_panel.enable_convert_button()
         else:
@@ -144,39 +164,26 @@ class MainApplication:
                     self.current_video_info['height']
                 )
 
-            # サイズ予測を更新
-            self.update_estimated_size()
 
         except Exception as e:
             self.add_log(f"動画情報表示エラー: {str(e)}", "ERROR")
 
-    def update_estimated_size(self):
-        """ファイルサイズの予測を更新"""
-        if not self.current_video_info or not self.files_to_convert:
-            return
-
-        try:
-            # 現在の設定を取得
-            settings = self.settings_panel.get_settings()
-
-            # 元ファイルサイズを取得
-            current_file = self.files_to_convert[0] if self.files_to_convert else None
-            original_file_size = 0
-            if current_file and os.path.exists(current_file):
-                original_file_size = os.path.getsize(current_file)
-
-            # サイズ予測を更新
-            self.info_panel.update_size_estimation(
-                self.current_video_info, settings, original_file_size
-            )
-
-        except Exception as e:
-            self.add_log(f"サイズ予測エラー: {str(e)}", "ERROR")
-
     def on_setting_changed(self, event=None):
         """設定変更時のハンドラー"""
-        # 少し遅延させて確実に値が更新されてから計算
-        self.root.after(50, self.update_estimated_size)
+        # 設定変更時の処理（必要に応じて追加）
+        pass
+
+    def on_mode_changed(self, is_batch_mode):
+        """変換モードが変更された時のハンドラー"""
+        # 情報パネルのモードを更新
+        self.info_panel.set_batch_mode(is_batch_mode)
+        
+        # ファイル情報を再表示
+        if self.files_to_convert:
+            if is_batch_mode:
+                self.info_panel.display_batch_info(self.files_to_convert)
+            else:
+                self.info_panel.display_batch_info(self.files_to_convert, self.selected_file_index)
 
     def add_log(self, message, level="INFO"):
         """ログメッセージを追加"""
@@ -233,8 +240,35 @@ class MainApplication:
             messagebox.showwarning("警告", "変換するファイルが選択されていません")
             return
 
+        # バッチモードかどうかを確認
+        is_batch_mode = self.progress_panel.get_batch_mode()
+        
+        # 単体モードで選択されたファイルがない場合
+        if not is_batch_mode and self.selected_file_index is None:
+            messagebox.showwarning("警告", "単体モードではファイルを選択してください")
+            return
+
         # UIの状態を変更
         self.progress_panel.start_conversion()
+
+        # 圧縮統計をリセット
+        self.conversion_stats = {
+            'total_original_size': 0,
+            'total_output_size': 0,
+            'processed_files': 0
+        }
+
+        # 変換対象ファイルを決定
+        if is_batch_mode:
+            # バッチモード: 全ファイルを変換
+            self.current_conversion_files = self.files_to_convert.copy()
+        else:
+            # 単体モード: 選択されたファイルのみを変換
+            if self.selected_file_index is not None and 0 <= self.selected_file_index < len(self.files_to_convert):
+                self.current_conversion_files = [self.files_to_convert[self.selected_file_index]]
+            else:
+                messagebox.showerror("エラー", "選択されたファイルが無効です")
+                return
 
         # 変換処理を開始
         self.current_file_index = 0
@@ -242,13 +276,15 @@ class MainApplication:
 
     def convert_next_file(self):
         """次のファイルを変換"""
-        if self.current_file_index >= len(self.files_to_convert):
+        if self.current_file_index >= len(self.current_conversion_files):
             # すべてのファイルの変換が完了
             self.progress_panel.complete_conversion()
             self.add_log("すべてのファイルの変換が完了しました")
+            # 圧縮結果を表示
+            self.show_compression_results()
             return
 
-        input_file = self.files_to_convert[self.current_file_index]
+        input_file = self.current_conversion_files[self.current_file_index]
         settings = self.settings_panel.get_settings()
 
         # 出力ファイル名を生成
@@ -290,6 +326,20 @@ class MainApplication:
         """変換完了時の処理"""
         if success:
             self.add_log(f"変換完了: {output_file}")
+            
+            # ファイルサイズを集計
+            try:
+                input_file = self.current_conversion_files[self.current_file_index]
+                original_size = os.path.getsize(input_file)
+                output_size = os.path.getsize(output_file) if os.path.exists(output_file) else 0
+                
+                self.conversion_stats['total_original_size'] += original_size
+                self.conversion_stats['total_output_size'] += output_size
+                self.conversion_stats['processed_files'] += 1
+                
+            except Exception as e:
+                self.add_log(f"ファイルサイズ集計エラー: {str(e)}", "WARNING")
+            
             # 次のファイルに進む
             self.current_file_index += 1
             self.convert_next_file()
@@ -305,6 +355,11 @@ class MainApplication:
         self.add_log("変換をキャンセルしました")
         self.progress_panel.complete_conversion()
 
+    def show_compression_results(self):
+        """圧縮結果を表示"""
+        if self.conversion_stats['processed_files'] > 0 and self.conversion_stats['total_original_size'] > 0:
+            self.info_panel.display_compression_results(self.conversion_stats)
+
     def on_closing(self):
         """アプリケーション終了時の処理"""
         try:
@@ -312,6 +367,9 @@ class MainApplication:
             if self.conversion_thread and self.conversion_thread.is_alive():
                 VideoConverter.cancel_conversion()
                 self.add_log("アプリケーション終了のため変換をキャンセルしました")
+            
+            # バックグラウンドプロセス終了とクリーンアップ
+            self.cleanup_on_exit()
             
             # セッションログを保存
             saved_log = logger.save_session_log()
@@ -359,9 +417,9 @@ class MainApplication:
             # 設定パネルのスケーリングオプションをリフレッシュ
             if hasattr(self, 'settings_panel'):
                 self.settings_panel.refresh_scaling_options()
-            self.add_log("起動時拡張機能状態を確認しました")
+            self.add_log("拡張機能状態を確認しました")
         except Exception as e:
-            self.add_log(f"起動時拡張機能確認エラー: {e}", "ERROR")
+            self.add_log(f"拡張機能確認エラー: {e}", "ERROR")
 
     def open_log_folder(self):
         """ログフォルダを開く"""
@@ -380,25 +438,74 @@ class MainApplication:
             messagebox.showerror("エラー", f"ログフォルダを開けませんでした: {str(e)}")
 
     def cleanup_temporary_files(self):
-        """一時ファイルのクリーンアップ"""
+        """一時ファイルのクリーンアップ（起動時）"""
         try:
-            # アプリケーションのルートディレクトリを取得
-            import sys
-            if getattr(sys, 'frozen', False):
-                # EXE版の場合
-                app_dir = os.path.dirname(sys.executable)
-            else:
-                # 通常のPython実行の場合
-                app_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            # tempファイルのクリーンアップ（起動時処理）
+            import tempfile
+            temp_dir = tempfile.gettempdir()
             
-            # nulファイルが存在する場合は削除
-            nul_file = os.path.join(app_dir, 'nul')
-            if os.path.exists(nul_file):
-                try:
-                    os.remove(nul_file)
-                    logger.log("一時ファイル 'nul' を削除しました", "INFO")
-                except Exception as e:
-                    logger.log(f"一時ファイル削除エラー: {e}", "WARNING")
-                    
+            # アプリケーション関連の一時ファイルをクリーンアップ
+            temp_pattern = "video_converter_temp_*"
+            
+            for temp_file in os.listdir(temp_dir):
+                if temp_file.startswith("video_converter_temp_"):
+                    temp_path = os.path.join(temp_dir, temp_file)
+                    try:
+                        if os.path.isfile(temp_path):
+                            os.remove(temp_path)
+                            logger.log(f"一時ファイルを削除: {temp_file}", "DEBUG")
+                    except Exception as e:
+                        # 使用中の場合は無視
+                        pass
+                        
         except Exception as e:
             logger.log(f"クリーンアップ処理エラー: {e}", "WARNING")
+            
+    def cleanup_on_exit(self):
+        """アプリケーション終了時のクリーンアップ"""
+        try:
+            # バックグラウンドプロセスの終了処理
+            self.terminate_background_processes()
+            
+            # 一時ファイルのクリーンアップ
+            import tempfile
+            temp_dir = tempfile.gettempdir()
+            
+            for temp_file in os.listdir(temp_dir):
+                if temp_file.startswith("video_converter_temp_"):
+                    temp_path = os.path.join(temp_dir, temp_file)
+                    try:
+                        if os.path.isfile(temp_path):
+                            os.remove(temp_path)
+                    except Exception:
+                        # 削除できない場合は無視
+                        pass
+                        
+        except Exception as e:
+            logger.log(f"終了時クリーンアップエラー: {e}", "WARNING")
+            
+    def terminate_background_processes(self):
+        """バックグラウンドプロセスの終了処理"""
+        try:
+            # VideoConverterの現在実行中プロセスをキャンセル
+            from ..converter.video_converter import VideoConverter
+            
+            if VideoConverter._current_process:
+                logger.log("実行中の変換プロセスを終了します", "INFO")
+                VideoConverter._cancel_flag = True
+                
+                try:
+                    VideoConverter._current_process.terminate()
+                    # プロセス終了を少し待つ
+                    import time
+                    time.sleep(0.5)
+                    
+                    # まだ生きている場合は強制終了
+                    if VideoConverter._current_process.poll() is None:
+                        VideoConverter._current_process.kill()
+                        logger.log("変換プロセスを強制終了しました", "INFO")
+                except Exception as e:
+                    logger.log(f"プロセス終了エラー: {e}", "WARNING")
+                    
+        except Exception as e:
+            logger.log(f"バックグラウンドプロセス終了エラー: {e}", "WARNING")

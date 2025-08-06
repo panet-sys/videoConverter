@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+chcp 65001 >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 
 echo =====================================
 echo   Building Portable Python Environment
@@ -24,7 +24,7 @@ mkdir "%PORTABLE_DIR%\config"
 mkdir "%PORTABLE_DIR%\input"
 mkdir "%PORTABLE_DIR%\output"
 
-python --version >nul 2>&1
+python --version >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 if errorlevel 1 (
     echo Python not found. Please install Python first.
     pause
@@ -69,7 +69,7 @@ if exist "tools" (
 echo Creating launcher scripts...
 
 echo @echo off > "%PORTABLE_DIR%\launch.bat"
-echo chcp 65001 ^>nul >> "%PORTABLE_DIR%\launch.bat"
+echo chcp 65001 ^>%%TEMP%%\video_converter_temp_%%RANDOM%%.tmp 2^>^&1 >> "%PORTABLE_DIR%\launch.bat"
 echo. >> "%PORTABLE_DIR%\launch.bat"
 echo cd /d "%%~dp0" >> "%PORTABLE_DIR%\launch.bat"
 echo call venv\Scripts\activate.bat >> "%PORTABLE_DIR%\launch.bat"
@@ -77,14 +77,14 @@ echo python main.py >> "%PORTABLE_DIR%\launch.bat"
 echo pause >> "%PORTABLE_DIR%\launch.bat"
 
 echo @echo off > "%PORTABLE_DIR%\launch_nogui.bat"
-echo chcp 65001 ^>nul >> "%PORTABLE_DIR%\launch_nogui.bat"
+echo chcp 65001 ^>%%TEMP%%\video_converter_temp_%%RANDOM%%.tmp 2^>^&1 >> "%PORTABLE_DIR%\launch_nogui.bat"
 echo. >> "%PORTABLE_DIR%\launch_nogui.bat"
 echo cd /d "%%~dp0" >> "%PORTABLE_DIR%\launch_nogui.bat"
 echo call venv\Scripts\activate.bat >> "%PORTABLE_DIR%\launch_nogui.bat"
 echo start "" pythonw main.pyw >> "%PORTABLE_DIR%\launch_nogui.bat"
 
 echo @echo off > "%PORTABLE_DIR%\setup.bat"
-echo chcp 65001 ^>nul >> "%PORTABLE_DIR%\setup.bat"
+echo chcp 65001 ^>%%TEMP%%\video_converter_temp_%%RANDOM%%.tmp 2^>^&1 >> "%PORTABLE_DIR%\setup.bat"
 echo. >> "%PORTABLE_DIR%\setup.bat"
 echo echo ===================================== >> "%PORTABLE_DIR%\setup.bat"
 echo echo   Video Converter Portable Setup >> "%PORTABLE_DIR%\setup.bat"
@@ -156,7 +156,7 @@ echo.
 
 echo Cleaning up temporary files...
 if exist "%PORTABLE_DIR%\nul" (
-    del /q "%PORTABLE_DIR%\nul" >nul 2>&1
+    del /q "%PORTABLE_DIR%\nul" >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
     echo Removed nul file created by cross-platform execution
 )
 

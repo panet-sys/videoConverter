@@ -51,9 +51,9 @@ class VideoConverter:
                 logger.auto_cleanup_logs()
                 
                 logger.log_conversion(f"変換開始: {input_file} -> {output_file}")
-                logger.log_conversion(f"  サイズ: {size}, ビットレート: {bitrate}kbps, 品質: {quality}, "
-                           f"アスペクト比維持: {keep_aspect}, 出力形式: {output_format}, "
-                           f"音声: {audio_bitrate}kbps({audio_channels})")
+                logger.log_conversion(f" サイズ: {size}, ビットレート: {bitrate}kbps, 品質: {quality}, "
+                                      f"アスペクト比維持: {keep_aspect}, 出力形式: {output_format}, "
+                                      f"音声: {audio_bitrate}kbps({audio_channels})")
 
                 # 動画情報を取得
                 video_info = FFmpegManager.get_video_info(input_file)
@@ -293,16 +293,23 @@ class VideoConverter:
 
         # 映像フィルター設定
         video_filters = []
-
+        
+        # 幅と高さの取得（メタデータ用）
         if size != "原寸":
             width, height = map(int, size.split('x'))
+        else:
+            # 原寸の場合は元動画の解像度を使用
+            width = video_info.get('width', 0) if video_info else 0
+            height = video_info.get('height', 0) if video_info else 0
+
+        if size != "原寸":
             
             # 高品質スケーリング設定の適用
             if output_format.lower() == "webp" and scaling_config.should_use_nnedi(output_format):
                 # NNEDI高品質スケーリング
                 logger.log_conversion("WebP: NNEDI高品質スケーリングを使用")
                 VideoConverter._add_nnedi_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode)
-            elif output_format.lower() == "webp" and scaling_config.should_use_optimized(output_format):
+            elif output_format.lower() == "webp" and scaling_config.should_use_two_stage(output_format):
                 # 最適化された単一高品質スケーリング（ブロックノイズ軽減）
                 logger.log_conversion("WebP: 最適化された高品質スケーリングを使用（ブロックノイズ軽減）")
                 VideoConverter._add_optimized_scaling_filters(video_filters, width, height, keep_aspect, scaling_mode, video_info.get('width'), video_info.get('height'))
@@ -340,6 +347,14 @@ class VideoConverter:
             crf = crf_values.get(quality, "25")
             command_parts.extend(["-crf", crf])
             command_parts.extend(["-c:a", "libopus"])
+            
+            # WebMメタデータオプション追加（フレーム幅・高をプロパティに含める）
+            if width and height:
+                logger.log_conversion(f"WebM: メタデータに解像度情報を追加 ({width}x{height})")
+                command_parts.extend(["-metadata", f"title=Video_{width}x{height}"])
+                command_parts.extend(["-metadata", f"description=Resolution_{width}x{height}"])
+            else:
+                logger.log_conversion("WebM: 解像度情報が取得できませんでした")
         elif output_format.lower() == "mp4":
             command_parts.extend(["-c:v", "libx264"])
             crf_values = {"高": "18", "中": "23", "低": "28"}

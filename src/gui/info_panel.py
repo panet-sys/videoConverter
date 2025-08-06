@@ -5,12 +5,12 @@ import tkinter as tk
 from tkinter import ttk
 import os
 
-from ..converter.size_estimator import SizeEstimator
 
 
 class InfoPanel(ttk.LabelFrame):
     def __init__(self, parent):
         super().__init__(parent, text="選択されたファイル情報", padding=5)
+        self.is_batch_mode = False  # デフォルトは単体モード
         self.create_widgets()
         self.clear_info()
 
@@ -57,21 +57,14 @@ class InfoPanel(ttk.LabelFrame):
         # 区切り線
         ttk.Separator(self, orient='horizontal').pack(fill=tk.X, padx=5, pady=5)
 
-        # 変換予測情報
-        prediction_label = ttk.Label(self, text="変換後の予測", font=("TkDefaultFont", 9, "bold"))
-        prediction_label.pack(anchor="w", padx=5, pady=(0, 2))
-
-        # 予測サイズ
-        self.estimated_size_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.estimated_size_var, foreground="blue").pack(anchor="w", padx=10, pady=1)
-
-        # サイズ比較
-        self.size_comparison_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.size_comparison_var, foreground="green").pack(anchor="w", padx=10, pady=1)
-
-        # 設定詳細
-        self.settings_detail_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.settings_detail_var, font=("TkDefaultFont", 8), foreground="gray").pack(anchor="w", padx=10, pady=1)
+        # 圧縮結果
+        self.compression_results_label = ttk.Label(self, text="変換結果", font=("TkDefaultFont", 9, "bold"))
+        self.compression_results_var = tk.StringVar()
+        self.compression_results_display = ttk.Label(self, textvariable=self.compression_results_var, foreground="green", font=("TkDefaultFont", 8))
+        
+        # 初期状態では非表示
+        self.compression_results_label.pack_forget()
+        self.compression_results_display.pack_forget()
 
     def display_video_info(self, file_path, video_info):
         """動画情報を表示"""
@@ -129,66 +122,46 @@ class InfoPanel(ttk.LabelFrame):
         except Exception as e:
             print(f"動画情報表示エラー: {str(e)}")
 
-    def update_size_estimation(self, video_info, settings, original_file_size):
-        """サイズ予測を更新"""
+
+    def display_compression_results(self, stats):
+        """圧縮結果を表示"""
         try:
-            if not video_info or video_info['duration'] <= 0:
-                self.estimated_size_var.set("サイズ予測: 動画情報不足")
-                self.size_comparison_var.set("")
-                self.settings_detail_var.set("")
-                return
-
-            # サイズ予測を計算
-            estimated_size_bytes, size_str = SizeEstimator.estimate_file_size(
-                video_info,
-                settings['bitrate'],
-                settings['format'],
-                settings['quality'],
-                settings['size'],
-                original_file_size,
-                settings['audio_bitrate'],
-                settings['audio_channels']
-            )
-
-            if estimated_size_bytes > 0:
-                self.estimated_size_var.set(f"予想ファイルサイズ: {size_str}")
-
-                # 設定詳細を表示
-                detail_parts = []
-                detail_parts.append(f"解像度:{settings['size']}")
-                detail_parts.append(f"品質:{settings['quality']}")
-                if settings['bitrate'] > 0:
-                    detail_parts.append(f"ビットレート:{settings['bitrate']}kbps")
-                else:
-                    detail_parts.append("ビットレート:自動")
-                detail_parts.append(f"形式:{settings['format']}")
-                detail_parts.append(f"音声:{settings['audio_bitrate']}kbps({settings['audio_channels']})")
-
-                self.settings_detail_var.set(" | ".join(detail_parts))
-
-                # 元ファイルサイズとの比較
-                if original_file_size > 0:
-                    ratio = estimated_size_bytes / original_file_size
-                    if ratio < 0.95:
-                        reduction = (1 - ratio) * 100
-                        self.size_comparison_var.set(f"元ファイルから約{reduction:.1f}%削減")
-                    elif ratio > 1.05:
-                        increase = (ratio - 1) * 100
-                        self.size_comparison_var.set(f"元ファイルから約{increase:.1f}%増加")
+            total_original = stats['total_original_size']
+            total_output = stats['total_output_size'] 
+            processed_files = stats['processed_files']
+            
+            if total_original > 0:
+                # サイズ表示用の関数
+                def format_size(size_bytes):
+                    if size_bytes >= 1024 * 1024 * 1024:
+                        return f"{size_bytes / (1024 * 1024 * 1024):.2f} GB"
+                    elif size_bytes >= 1024 * 1024:
+                        return f"{size_bytes / (1024 * 1024):.1f} MB"
                     else:
-                        self.size_comparison_var.set("元ファイルとほぼ同じサイズ")
-                else:
-                    self.size_comparison_var.set("")
-            else:
-                self.estimated_size_var.set("サイズ計算できませんでした")
-                self.size_comparison_var.set("")
-                self.settings_detail_var.set("")
-
+                        return f"{size_bytes / 1024:.1f} KB"
+                
+                # 圧縮率計算
+                compression_ratio = (total_original - total_output) / total_original * 100
+                average_compression = compression_ratio / processed_files if processed_files > 0 else 0
+                
+                # 結果文字列作成
+                original_str = format_size(total_original)
+                output_str = format_size(total_output)
+                saved_str = format_size(total_original - total_output)
+                
+                result_text = f"処理ファイル数: {processed_files}個\n"
+                result_text += f"元サイズ: {original_str} → 変換後: {output_str}\n"
+                result_text += f"削減: {saved_str} ({compression_ratio:.1f}%)\n"
+                result_text += f"平均圧縮率: {average_compression:.1f}%/ファイル"
+                
+                self.compression_results_var.set(result_text)
+                
+                # UI要素を表示
+                self.compression_results_label.pack(anchor="w", padx=5, pady=(10, 2))
+                self.compression_results_display.pack(anchor="w", padx=10, pady=1)
+                
         except Exception as e:
-            print(f"サイズ予測エラー: {str(e)}")
-            self.estimated_size_var.set("計算エラー")
-            self.size_comparison_var.set("")
-            self.settings_detail_var.set("")
+            print(f"圧縮結果表示エラー: {str(e)}")
 
     def clear_info(self):
         """情報をクリア"""
@@ -198,6 +171,85 @@ class InfoPanel(ttk.LabelFrame):
         self.bitrate_info_var.set("")
         self.audio_info_var.set("")
         self.file_size_var.set("")
-        self.estimated_size_var.set("")
-        self.size_comparison_var.set("")
-        self.settings_detail_var.set("")
+        
+        # 圧縮結果も非表示にする
+        self.compression_results_var.set("")
+        self.compression_results_label.pack_forget()
+        self.compression_results_display.pack_forget()
+
+    def set_batch_mode(self, is_batch):
+        """バッチモードの設定"""
+        self.is_batch_mode = is_batch
+        if is_batch:
+            self.config(text="バッチファイル情報")
+        else:
+            self.config(text="選択されたファイル情報")
+
+    def display_batch_info(self, files_list, selected_index=None):
+        """バッチファイル情報を表示"""
+        try:
+            if not files_list:
+                self.clear_info()
+                return
+
+            if self.is_batch_mode:
+                # バッチモード: 全ファイル情報を表示
+                total_files = len(files_list)
+                total_size = 0
+                
+                for file_path in files_list:
+                    if os.path.exists(file_path):
+                        total_size += os.path.getsize(file_path)
+                
+                # ファイル数表示
+                self.file_name_var.set(f"バッチ処理: {total_files}個のファイル")
+                
+                # 合計サイズ表示
+                if total_size < 1024 * 1024:
+                    size_str = f"{total_size / 1024:.1f} KB"
+                elif total_size < 1024 * 1024 * 1024:
+                    size_str = f"{total_size / (1024 * 1024):.1f} MB"
+                else:
+                    size_str = f"{total_size / (1024 * 1024 * 1024):.2f} GB"
+                
+                self.file_size_var.set(f"合計サイズ: {size_str}")
+                
+                # その他の項目をクリア
+                self.size_info_var.set("複数ファイルの一括変換")
+                self.duration_info_var.set("")
+                self.bitrate_info_var.set("")
+                self.audio_info_var.set("")
+                
+            else:
+                # 単体モード: 選択されたファイルのみ表示
+                total_files = len(files_list)
+                if selected_index is not None and 0 <= selected_index < len(files_list):
+                    selected_file = files_list[selected_index]
+                    self.file_name_var.set(f"選択: {os.path.basename(selected_file)} ({selected_index + 1}/{total_files})")
+                    
+                    # ファイルサイズ表示
+                    if os.path.exists(selected_file):
+                        file_size = os.path.getsize(selected_file)
+                        if file_size < 1024 * 1024:
+                            size_str = f"{file_size / 1024:.1f} KB"
+                        elif file_size < 1024 * 1024 * 1024:
+                            size_str = f"{file_size / (1024 * 1024):.1f} MB"
+                        else:
+                            size_str = f"{file_size / (1024 * 1024 * 1024):.2f} GB"
+                        self.file_size_var.set(f"ファイルサイズ: {size_str}")
+                    
+                    # その他の項目をクリア
+                    self.size_info_var.set("単体変換モード")
+                    self.duration_info_var.set("")
+                    self.bitrate_info_var.set("")
+                    self.audio_info_var.set("")
+                else:
+                    self.file_name_var.set(f"ファイル選択なし ({len(files_list)}個のファイル)")
+                    self.size_info_var.set("単体変換モード - ファイルを選択してください")
+                    self.duration_info_var.set("")
+                    self.bitrate_info_var.set("")
+                    self.audio_info_var.set("")
+                    self.file_size_var.set("")
+                    
+        except Exception as e:
+            print(f"バッチ情報表示エラー: {str(e)}")

@@ -13,158 +13,69 @@ class PresetManager:
 
     def __init__(self):
         self.presets_file = os.path.join(CONFIG_DIR, "presets.json")
+        self.user_presets_file = os.path.join(CONFIG_DIR, "user-presets.json")
         self.settings_file = os.path.join(CONFIG_DIR, "settings.json")
-        self.default_presets = self._get_default_presets()
+        self.default_presets = {}
         self.user_presets = {}
         self.last_selected_preset = "カスタム"  # デフォルトは「カスタム」
         self.load_presets()
+        self.load_user_presets()
         self.load_settings()
 
-    def _get_default_presets(self) -> Dict[str, Dict[str, Any]]:
-        """デフォルトプリセット設定"""
-        return {
-            "軽量化": {
-                "description": "軽量化 (640x360, 500kbps, 中品質)",
-                "size": "640x360",
-                "bitrate": 500,
-                "quality": "中 (CRF 25)",
-                "format": "WebM",
-                "audio_bitrate": "128",
-                "audio_channels": "自動",
-                "keep_aspect": True,
-                "category": "軽量"
-            },
-            "標準軽量": {
-                "description": "標準軽量 (854x480, 750kbps, 中品質)",
-                "size": "854x480",
-                "bitrate": 750,
-                "quality": "中 (CRF 25)",
-                "format": "WebM",
-                "audio_bitrate": "128",
-                "audio_channels": "自動",
-                "keep_aspect": True,
-                "category": "標準"
-            },
-            "標準": {
-                "description": "標準 (1280x720, 1000kbps, 中品質)",
-                "size": "1280x720",
-                "bitrate": 1000,
-                "quality": "中 (CRF 25)",
-                "format": "WebM",
-                "audio_bitrate": "128",
-                "audio_channels": "自動",
-                "keep_aspect": True,
-                "category": "標準"
-            },
-            "高品質": {
-                "description": "高品質 (1280x720, 1500kbps, 高品質)",
-                "size": "1280x720",
-                "bitrate": 1500,
-                "quality": "高 (CRF 15)",
-                "format": "WebM",
-                "audio_bitrate": "160",
-                "audio_channels": "自動",
-                "keep_aspect": True,
-                "category": "高品質"
-            },
-            "YouTube用": {
-                "description": "YouTube用 (1280x720, 2000kbps, 高品質)",
-                "size": "1280x720",
-                "bitrate": 2000,
-                "quality": "高 (CRF 15)",
-                "format": "MP4",
-                "audio_bitrate": "192",
-                "audio_channels": "ステレオ",
-                "keep_aspect": True,
-                "category": "配信"
-            },
-            "モバイル用": {
-                "description": "モバイル用 (640x360, 400kbps, 低品質)",
-                "size": "640x360",
-                "bitrate": 400,
-                "quality": "低 (CRF 35)",
-                "format": "MP4",
-                "audio_bitrate": "96",
-                "audio_channels": "モノラル",
-                "keep_aspect": True,
-                "category": "モバイル"
-            },
-            "WebP 実写動画": {
-                "description": "WebP 実写動画 (1280x720, 高品質, 実写最適化)",
-                "size": "1280x720",
-                "bitrate": 0,
-                "quality": "高品質 (Q15)",
-                "format": "WebP",
-                "audio_bitrate": "128",
-                "audio_channels": "音声なし",
-                "keep_aspect": True,
-                "webp_preset": "実写動画",
-                "category": "WebP"
-            },
-            "WebP アニメ": {
-                "description": "WebP アニメ (1280x720, 高品質, アニメ最適化)",
-                "size": "1280x720",
-                "bitrate": 0,
-                "quality": "高品質 (Q15)",
-                "format": "WebP",
-                "audio_bitrate": "128",
-                "audio_channels": "音声なし",
-                "keep_aspect": True,
-                "webp_preset": "アニメ",
-                "category": "WebP"
-            },
-            "WebP 汎用": {
-                "description": "WebP 汎用 (1280x720, 中品質, 標準設定)",
-                "size": "1280x720",
-                "bitrate": 0,
-                "quality": "中品質 (Q30)",
-                "format": "WebP",
-                "audio_bitrate": "128",
-                "audio_channels": "音声なし",
-                "keep_aspect": True,
-                "webp_preset": "汎用",
-                "category": "WebP"
-            }
-        }
 
     def load_presets(self):
-        """プリセット設定を読み込み"""
+        """デフォルトプリセット設定を読み込み"""
         try:
             if os.path.exists(self.presets_file):
                 with open(self.presets_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    self.user_presets = data.get('user_presets', {})
-                logger.log(f"プリセット設定を読み込みました: {len(self.user_presets)}個のユーザープリセット")
+                    self.default_presets = data.get('default_presets', {})
+                logger.log(f"デフォルトプリセット設定を読み込みました: {len(self.default_presets)}個")
             else:
-                # 初回起動時はデフォルト設定で設定ファイルを作成
-                self.save_presets()
-                logger.log("デフォルトプリセット設定を作成しました")
+                # 初回起動時は空のデフォルトプリセット
+                self.default_presets = {}
+                logger.log("デフォルトプリセットファイルが見つかりません")
         except Exception as e:
-            logger.log(f"プリセット設定の読み込みに失敗: {str(e)}", "ERROR")
+            logger.log(f"デフォルトプリセット設定の読み込みに失敗: {str(e)}", "ERROR")
+            self.default_presets = {}
+
+    def load_user_presets(self):
+        """ユーザープリセット設定を読み込み"""
+        try:
+            if os.path.exists(self.user_presets_file):
+                with open(self.user_presets_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    self.user_presets = data.get('user_presets', {})
+                logger.log(f"ユーザープリセット設定を読み込みました: {len(self.user_presets)}個")
+            else:
+                # ユーザープリセットが存在しない場合は空で初期化
+                self.user_presets = {}
+                logger.log("ユーザープリセットファイルが見つかりません（正常）")
+        except Exception as e:
+            logger.log(f"ユーザープリセット設定の読み込みに失敗: {str(e)}", "ERROR")
             self.user_presets = {}
 
-    def save_presets(self):
-        """プリセット設定を保存"""
+    def save_user_presets(self):
+        """ユーザープリセット設定を保存"""
         try:
             # 設定ディレクトリが存在しない場合は作成
-            os.makedirs(os.path.dirname(self.presets_file), exist_ok=True)
+            os.makedirs(os.path.dirname(self.user_presets_file), exist_ok=True)
 
             data = {
                 "version": "1.0",
-                "default_presets": self.default_presets,
                 "user_presets": self.user_presets,
                 "metadata": {
-                    "created": "2025-05-31",
-                    "description": "動画変換ツール プリセット設定ファイル"
+                    "created": "2025-08-05",
+                    "description": "動画変換ツール ユーザープリセット設定ファイル"
                 }
             }
 
-            with open(self.presets_file, 'w', encoding='utf-8') as f:
+            with open(self.user_presets_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
 
-            logger.log("プリセット設定を保存しました")
+            logger.log("ユーザープリセット設定を保存しました")
         except Exception as e:
-            logger.log(f"プリセット設定の保存に失敗: {str(e)}", "ERROR")
+            logger.log(f"ユーザープリセット設定の保存に失敗: {str(e)}", "ERROR")
 
     def get_all_presets(self) -> Dict[str, Dict[str, Any]]:
         """すべてのプリセット（デフォルト+ユーザー）を取得"""
@@ -173,29 +84,16 @@ class PresetManager:
         return all_presets
 
     def get_preset_names(self) -> List[str]:
-        """プリセット名のリストを取得（ユーザープリセットを先頭に）"""
-        presets = self.get_all_presets()
-        # カテゴリごとに分類してソート
-        categorized = {}
-        for name, preset in presets.items():
-            category = preset.get('category', 'その他')
-            if category not in categorized:
-                categorized[category] = []
-            categorized[category].append(name)
-
-        # ユーザープリセットを先頭に、その後デフォルトプリセット
+        """プリセット名のリストを取得（JSONの順番を維持）"""
         result = []
 
-        # 1. ユーザープリセットを先頭に追加
-        if 'ユーザー' in categorized:
-            result.extend(sorted(categorized['ユーザー']))
+        # 1. ユーザープリセットを先頭に追加（JSONの順番を維持）
+        for name in self.user_presets.keys():
+            result.append(name)
 
-        # 2. デフォルトプリセットをカテゴリ順に追加
-        default_category_order = ['軽量', '標準', '高品質', '配信', 'モバイル', 'WebP', 'その他']
-
-        for category in default_category_order:
-            if category in categorized and category != 'ユーザー':
-                result.extend(sorted(categorized[category]))
+        # 2. デフォルトプリセットを追加（JSONの順番を維持）
+        for name in self.default_presets.keys():
+            result.append(name)
 
         result.append("カスタム")  # 最後にカスタムを追加
         return result
@@ -217,8 +115,12 @@ class PresetManager:
         preset_data['category'] = 'ユーザー'
         preset_data['description'] = f"ユーザー定義: {name}"
 
+        # trim_modeが設定されていない場合はデフォルトで"pad"を設定
+        if 'trim_mode' not in preset_data:
+            preset_data['trim_mode'] = 'pad'
+
         self.user_presets[name] = preset_data
-        self.save_presets()
+        self.save_user_presets()
         logger.log(f"ユーザープリセット '{name}' を追加しました")
 
     def delete_user_preset(self, name: str):
@@ -228,7 +130,7 @@ class PresetManager:
 
         if name in self.user_presets:
             del self.user_presets[name]
-            self.save_presets()
+            self.save_user_presets()
             logger.log(f"ユーザープリセット '{name}' を削除しました")
 
     def export_presets(self, file_path: str):
@@ -263,7 +165,7 @@ class PresetManager:
                     imported_count += 1
 
             if imported_count > 0:
-                self.save_presets()
+                self.save_user_presets()
                 logger.log(f"プリセットをインポートしました: {imported_count}個")
             else:
                 logger.log("インポート可能な新しいプリセットがありませんでした")
@@ -281,10 +183,14 @@ class PresetManager:
                 return False
 
         # 値の範囲チェック
-        if not isinstance(preset['bitrate'], int) or preset['bitrate'] < 100 or preset['bitrate'] > 10000:
+        if not isinstance(preset['bitrate'], int) or preset['bitrate'] < 0 or preset['bitrate'] > 10000:
             return False
 
-        if preset['format'] not in ['WebM', 'MP4', 'WebP']:
+        if preset['format'] not in ['WebM', 'MP4', 'WebP', 'HLS']:
+            return False
+
+        # trim_modeの妥当性チェック（オプション）
+        if 'trim_mode' in preset and preset['trim_mode'] not in ['pad', 'crop']:
             return False
 
         return True

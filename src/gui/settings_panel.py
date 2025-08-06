@@ -451,6 +451,8 @@ class SettingsPanel(ttk.LabelFrame):
             self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
             self.format_var.set(preset_data.get('format', 'WebM'))
             self.aspect_var.set(preset_data.get('keep_aspect', True))
+            # トリムモード設定
+            self.scaling_mode_var.set(preset_data.get('trim_mode', 'pad'))
             # WebPプリセット設定
             self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
 
@@ -727,6 +729,7 @@ class SettingsPanel(ttk.LabelFrame):
                 'audio_bitrate': str(current_settings['audio_bitrate']),
                 'audio_channels': current_settings['audio_channels'],
                 'keep_aspect': current_settings['keep_aspect'],
+                'trim_mode': current_settings['scaling_mode'],
                 'webp_preset': current_settings['webp_preset']
             }
 
@@ -820,6 +823,8 @@ class SettingsPanel(ttk.LabelFrame):
                 self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
                 self.format_var.set(preset_data.get('format', 'WebM'))
                 self.aspect_var.set(preset_data.get('keep_aspect', True))
+                # トリムモード設定
+                self.scaling_mode_var.set(preset_data.get('trim_mode', 'pad'))
                 # WebPプリセット設定
                 self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
                 # ビットレート設定

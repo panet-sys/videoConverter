@@ -42,7 +42,7 @@ def check_python_version():
     """Python バージョンチェック"""
     if sys.version_info < (3, 7):
         messagebox.showerror(
-            "バージョンエラー", 
+            "バージョンエラー",
             f"Python 3.7以上が必要です。\n現在のバージョン: {platform.python_version()}"
         )
         sys.exit(1)

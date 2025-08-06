@@ -1,50 +1,6 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "default_presets": {
-    "軽量化": {
-      "description": "軽量化 (640x360, 500kbps, 中品質)",
-      "size": "640x360",
-      "bitrate": 500,
-      "quality": "中 (CRF 25)",
-      "format": "WebM",
-      "audio_bitrate": "128",
-      "audio_channels": "自動",
-      "keep_aspect": true,
-      "category": "軽量"
-    },
-    "標準軽量": {
-      "description": "標準軽量 (854x480, 750kbps, 中品質)",
-      "size": "854x480",
-      "bitrate": 750,
-      "quality": "中 (CRF 25)",
-      "format": "WebM",
-      "audio_bitrate": "128",
-      "audio_channels": "自動",
-      "keep_aspect": true,
-      "category": "標準"
-    },
-    "標準": {
-      "description": "標準 (1280x720, 1000kbps, 中品質)",
-      "size": "1280x720",
-      "bitrate": 1000,
-      "quality": "中 (CRF 25)",
-      "format": "WebM",
-      "audio_bitrate": "128",
-      "audio_channels": "自動",
-      "keep_aspect": true,
-      "category": "標準"
-    },
-    "高品質": {
-      "description": "高品質 (1280x720, 1500kbps, 高品質)",
-      "size": "1280x720",
-      "bitrate": 1500,
-      "quality": "高 (CRF 15)",
-      "format": "WebM",
-      "audio_bitrate": "160",
-      "audio_channels": "自動",
-      "keep_aspect": true,
-      "category": "高品質"
-    },
     "YouTube用": {
       "description": "YouTube用 (1280x720, 2000kbps, 高品質)",
       "size": "1280x720",
@@ -54,45 +10,71 @@
       "audio_bitrate": "192",
       "audio_channels": "ステレオ",
       "keep_aspect": true,
+      "trim_mode": "pad",
       "category": "配信"
     },
-    "モバイル用": {
-      "description": "モバイル用 (640x360, 400kbps, 低品質)",
+    "WebM:高品質": {
+      "description": "WebM:高品質 (1280x720, 1500kbps, 高品質)",
+      "size": "1280x720",
+      "bitrate": 1500,
+      "quality": "高 (CRF 15)",
+      "format": "WebM",
+      "audio_bitrate": "160",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "高品質"
+    },
+    "WebM:標準": {
+      "description": "WebM:標準 (1280x720, 1000kbps, 中品質)",
+      "size": "1280x720",
+      "bitrate": 1000,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    },
+    "WebM:軽量": {
+      "description": "WebM:軽量 (854x480, 750kbps, 中品質)",
+      "size": "854x480",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "WebM",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    },
+    "WebM:低品質": {
+      "description": "WebM:低品質 (640x360, 500kbps, 低品質)",
+      "size": "640x360",
+      "bitrate": 500,
+      "quality": "中 (CRF 30)",
+      "format": "WebM",
+      "audio_bitrate": "96",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "軽量"
+    },
+    "WebM:モバイル": {
+      "description": "WebM:モバイル (640x360, 400kbps, 低品質)",
       "size": "640x360",
       "bitrate": 400,
       "quality": "低 (CRF 35)",
       "format": "MP4",
-      "audio_bitrate": "96",
+      "audio_bitrate": "64",
       "audio_channels": "モノラル",
       "keep_aspect": true,
+      "trim_mode": "pad",
       "category": "モバイル"
-    }
-  },
-  "user_presets": {
-    "HLS mid": {
-      "category": "HLS",
-      "size": "1280x720",
-      "bitrate": 1000,
-      "quality": "中 (CRF 25)",
-      "format": "HLS",
-      "audio_bitrate": "128",
-      "audio_channels": "ステレオ",
-      "keep_aspect": true,
-      "description": "HLS (1280x720, 中品質)"
-    },
-    "HLS low": {
-      "category": "HLS",
-      "size": "854x480",
-      "bitrate": 750,
-      "quality": "中 (CRF 25)",
-      "format": "HLS",
-      "audio_bitrate": "96",
-      "audio_channels": "ステレオ",
-      "keep_aspect": true,
-      "description": "HLS (854x480, 中品質)"
     },
     "Web配信WebM": {
-      "category": "ユーザー",
+      "description": "Web配信用WebM (1280x720, 750kbps, 中品質)",
       "size": "1280x720",
       "bitrate": 750,
       "quality": "中 (CRF 25)",
@@ -100,10 +82,11 @@
       "audio_bitrate": "96",
       "audio_channels": "モノラル",
       "keep_aspect": true,
-      "description": "ユーザー定義: Web配信WebM"
+      "trim_mode": "pad",
+      "category": "Web配信"
     },
     "Web配信 MP4": {
-      "category": "ユーザー",
+      "description": "Web配信用MP4 (1280x720, 750kbps, 中品質)",
       "size": "1280x720",
       "bitrate": 750,
       "quality": "中 (CRF 25)",
@@ -111,43 +94,35 @@
       "audio_bitrate": "96",
       "audio_channels": "モノラル",
       "keep_aspect": true,
-      "description": "ユーザー定義: Web配信MP4"
+      "trim_mode": "pad",
+      "category": "Web配信"
     },
-    "WebPアニメ 軽量": {
-      "category": "WebP",
-      "size": "640x360",
-      "bitrate": 0,
-      "quality": "低品質 (Q50)",
-      "format": "WebP",
-      "audio_bitrate": "0",
-      "audio_channels": "音声なし",
-      "keep_aspect": true,
-      "description": "WebPアニメーション (640x360, 軽量)"
-    },
-    "WebPアニメ 標準": {
-      "category": "WebP",
-      "size": "854x480",
-      "bitrate": 0,
-      "quality": "中品質 (Q30)",
-      "format": "WebP",
-      "audio_bitrate": "0",
-      "audio_channels": "音声なし",
-      "keep_aspect": true,
-      "description": "WebPアニメーション (854x480, 標準)"
-    },
-    "WebPアニメ 高品質": {
-      "category": "WebP",
+    "HLS mid": {
+      "description": "HLS (1280x720, 中品質)",
       "size": "1280x720",
-      "bitrate": 0,
-      "quality": "高品質 (Q15)",
-      "format": "WebP",
-      "audio_bitrate": "0",
-      "audio_channels": "音声なし",
+      "bitrate": 1000,
+      "quality": "中 (CRF 25)",
+      "format": "HLS",
+      "audio_bitrate": "128",
+      "audio_channels": "ステレオ",
       "keep_aspect": true,
-      "description": "WebPアニメーション (1280x720, 高品質)"
+      "trim_mode": "pad",
+      "category": "HLS"
     },
-    "WebPアニメ 最高品質": {
-      "category": "WebP",
+    "HLS low": {
+      "description": "HLS (854x480, 中品質)",
+      "size": "854x480",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "format": "HLS",
+      "audio_bitrate": "96",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "HLS"
+    },
+    "WebP-A:最高品質": {
+      "description": "WebPアニメーション (原寸, Lossless)",
       "size": "原寸",
       "bitrate": 0,
       "quality": "最高品質 (Lossless)",
@@ -155,11 +130,48 @@
       "audio_bitrate": "0",
       "audio_channels": "音声なし",
       "keep_aspect": true,
-      "description": "WebPアニメーション (原寸, Lossless)"
+      "trim_mode": "pad",
+      "category": "WebP"
+    },
+    "WebP-A:高品質": {
+      "description": "WebPアニメーション (1280x720, 高品質)",
+      "size": "1280x720",
+      "bitrate": 0,
+      "quality": "高品質 (Q15)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "WebP"
+    },
+    "WebP-A:標準": {
+      "description": "WebPアニメーション (854x480, 標準)",
+      "size": "854x480",
+      "bitrate": 0,
+      "quality": "中品質 (Q30)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "WebP"
+    },
+    "WebP-A:軽量": {
+      "description": "WebPアニメーション (640x360, 軽量)",
+      "size": "640x360",
+      "bitrate": 0,
+      "quality": "低品質 (Q50)",
+      "format": "WebP",
+      "audio_bitrate": "0",
+      "audio_channels": "音声なし",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "WebP"
     }
   },
   "metadata": {
-    "created": "2025-05-31",
-    "description": "動画変換ツール プリセット設定ファイル"
+    "created": "2025-08-05",
+    "description": "動画変換ツール デフォルトプリセット設定ファイル"
   }
 }

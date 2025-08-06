@@ -7,6 +7,10 @@ import os
 
 from ..utils.config import INPUT_DIR
 
+# サポートする動画ファイル拡張子
+VIDEO_EXTENSIONS = ['.mp4', '.avi', '.mkv', '.mov', '.wmv', '.flv', '.webm', '.m4v', '.3gp', '.ts']
+VIDEO_FILTER = " ".join([f"*{ext}" for ext in VIDEO_EXTENSIONS])
+
 
 class FileListPanel(ttk.LabelFrame):
     def __init__(self, parent, selection_callback):
@@ -43,7 +47,7 @@ class FileListPanel(ttk.LabelFrame):
     def select_files(self):
         """ファイル選択ダイアログ"""
         filetypes = [
-            ("動画ファイル", "*.mp4 *.avi *.mkv *.mov *.wmv *.flv"),
+            ("動画ファイル", VIDEO_FILTER),
             ("すべてのファイル", "*.*")
         ]
 
@@ -64,14 +68,19 @@ class FileListPanel(ttk.LabelFrame):
         )
 
         if folder:
-            # フォルダ内の動画ファイルを検索
-            video_extensions = ['.mp4', '.avi', '.mkv', '.mov', '.wmv', '.flv']
+            # フォルダ直下の動画ファイルのみを検索（サブフォルダは除外）
             video_files = []
-
-            for root, dirs, files in os.walk(folder):
-                for file in files:
-                    if any(file.lower().endswith(ext) for ext in video_extensions):
-                        video_files.append(os.path.join(root, file))
+            
+            try:
+                for file in os.listdir(folder):
+                    file_path = os.path.join(folder, file)
+                    # ファイル（ディレクトリではない）かつ、動画拡張子の場合のみ追加
+                    if os.path.isfile(file_path) and any(file.lower().endswith(ext) for ext in VIDEO_EXTENSIONS):
+                        video_files.append(file_path)
+            except OSError as e:
+                from tkinter import messagebox
+                messagebox.showerror("エラー", f"フォルダの読み込みに失敗しました: {str(e)}")
+                return
 
             if video_files:
                 self.add_files(video_files)
@@ -85,7 +94,8 @@ class FileListPanel(ttk.LabelFrame):
         first_new_index = None
 
         for file in files:
-            if file not in self.files_to_convert:
+            # ファイルが存在し、まだリストにない場合のみ追加
+            if os.path.exists(file) and file not in self.files_to_convert:
                 self.files_to_convert.append(file)
                 self.file_listbox.insert(tk.END, os.path.basename(file))
 
@@ -100,22 +110,27 @@ class FileListPanel(ttk.LabelFrame):
                 self.file_listbox.selection_set(first_new_index)
                 self.file_listbox.see(first_new_index)
 
-            # コールバックを呼び出し
-            self.selection_callback(self.files_to_convert)
+            # コールバックを呼び出し（最初に追加されたファイルのインデックスを通知）
+            self.selection_callback(self.files_to_convert, first_new_index)
 
     def clear_files(self):
         """ファイルリストをクリア"""
         self.files_to_convert.clear()
         self.file_listbox.delete(0, tk.END)
-        self.selection_callback([])
+        self.selection_callback([], None)
 
     def on_file_select(self, event):
         """ファイルリストの選択が変更された時の処理"""
         try:
             selection = self.file_listbox.curselection()
             if selection and self.files_to_convert:
-                # 選択されたファイルから更新されたリストを作成
-                self.selection_callback(self.files_to_convert)
+                # 選択されたインデックスを取得
+                selected_index = selection[0]
+                # 選択されたファイルとインデックスを通知
+                self.selection_callback(self.files_to_convert, selected_index)
+            else:
+                # 選択なしの場合
+                self.selection_callback(self.files_to_convert, None)
         except Exception as e:
             print(f"ファイル選択エラー: {str(e)}")
 

@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+chcp 65001 >"%TEMP%\video_converter_temp_%RANDOM%.tmp" 2>&1
 :: Portable Video Converter - Initial Setup Script
 :: This script automatically downloads and configures Python embedded version
 
