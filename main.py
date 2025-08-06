@@ -4,7 +4,7 @@
 
 使用方法:
     # ポータブル版（推奨）
-    run.bat
+    run_cui.bat
     
     # または従来の方法
     python main.py

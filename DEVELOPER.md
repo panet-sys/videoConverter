@@ -90,7 +90,7 @@
 このツールは**Python埋め込み版**を使用してポータブル対応を実現しています：
 
 1. **setup_portable.bat**: Python 3.11.9埋め込み版の自動ダウンロード・設定
-2. **run.bat**: ポータブル版Python環境でのアプリケーション実行
+2. **run_cui.bat**: ポータブル版Python環境でのアプリケーション実行
 3. **python-portable/**: Python埋め込み版とライブラリの格納ディレクトリ
 
 ### 前提条件
@@ -116,7 +116,7 @@ source venv/Scripts/activate  # Windows (Git Bash)
 # pip install -r requirements.txt
 
 # アプリケーション起動（ポータブル版）
-run.bat
+run_cui.bat
 
 # または開発用起動
 python main.py

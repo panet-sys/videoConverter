@@ -28,7 +28,7 @@ goto :end
 
 :console_mode
 echo Starting console mode...
-call "%SCRIPT_DIR%run.bat"
+call "%SCRIPT_DIR%run_cui.bat"
 goto :end
 
 :auto_setup

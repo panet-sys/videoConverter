@@ -73,7 +73,7 @@ echo "3. venv を使用: python -m venv video-converter-env"
 ```bash
 # 環境変数でデバッグモードを有効化
 set DEBUG=1
-run.bat
+run_cui.bat
 
 # またはPythonで直接実行
 python main.py --debug
@@ -81,7 +81,7 @@ python main.py --debug
 
 ### カスタムPythonパスの指定
 
-run.batを編集してカスタムPythonパスを指定:
+run_cui.batを編集してカスタムPythonパスを指定:
 
 ```batch
 @echo off
@@ -137,7 +137,7 @@ attrib +R README.md
 video-converter-portable/
 ├── launch.bat              # ワンクリック起動
 ├── setup_portable.bat      # 初回セットアップ
-├── run.bat                 # 通常起動
+├── run_cui.bat                 # 通常起動
 ├── main.py                 # メインプログラム
 ├── README.md               # 使用方法
 ├── src/                    # ソースコード

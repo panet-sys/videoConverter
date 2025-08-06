@@ -43,7 +43,7 @@ setup_portable.bat
 run_gui.bat
 
 # デバッグ時：コンソールモード（デバッグ出力あり）
-run.bat
+run_cui.bat
 
 # 従来の方法（システムPython環境が必要）
 python main.py
@@ -166,7 +166,7 @@ videoConverter/                 # プロジェクトルート
 ├── 📄 開発用起動ファイル
 │   ├── setup_portable.bat     # 初回セットアップ  
 │   ├── run_gui.bat           # GUIモード実行（推奨）
-│   ├── run.bat               # コンソールモード実行
+│   ├── run_cui.bat               # コンソールモード実行
 │   ├── build_portable.bat    # ポータブル版ビルド（推奨）
 │   ├── build_exe.bat         # ビルド（build_portable.batにリダイレクト）
 │   ├── launcher.py           # PyInstaller用ランチャー

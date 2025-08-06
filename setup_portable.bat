@@ -78,6 +78,6 @@ echo =====================================
 echo  Setup Complete!
 echo =====================================
 echo.
-echo To start the tool, run run.bat
+echo To start the tool, run run_cui.bat
 echo.
 pause

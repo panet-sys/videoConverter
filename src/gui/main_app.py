@@ -28,6 +28,7 @@ class MainApplication:
         self.current_file_index = 0
         self.selected_file_index = None  # 単体モード用の選択ファイルインデックス
         self.current_video_info = None
+        self.batch_conversion_settings = None  # バッチ処理用固定設定
         
         # 圧縮結果集計用
         self.conversion_stats = {
@@ -270,6 +271,10 @@ class MainApplication:
                 messagebox.showerror("エラー", "選択されたファイルが無効です")
                 return
 
+        # 変換開始時点の設定を保存（バッチ処理中の変更を防ぐ）
+        self.batch_conversion_settings = self.settings_panel.get_settings()
+        self.add_log(f"バッチ処理開始: {len(self.current_conversion_files)}ファイル、設定を固定しました")
+        
         # 変換処理を開始
         self.current_file_index = 0
         self.convert_next_file()
@@ -280,12 +285,15 @@ class MainApplication:
             # すべてのファイルの変換が完了
             self.progress_panel.complete_conversion()
             self.add_log("すべてのファイルの変換が完了しました")
+            # バッチ処理設定をクリア
+            self.batch_conversion_settings = None
             # 圧縮結果を表示
             self.show_compression_results()
             return
 
         input_file = self.current_conversion_files[self.current_file_index]
-        settings = self.settings_panel.get_settings()
+        # バッチ処理中は変換開始時点の設定を使用
+        settings = self.batch_conversion_settings
 
         # 出力ファイル名を生成
         base_name = os.path.splitext(os.path.basename(input_file))[0]
@@ -345,6 +353,8 @@ class MainApplication:
             self.convert_next_file()
         else:
             self.add_log(f"変換エラー: {message}", "ERROR")
+            # バッチ処理設定をクリア
+            self.batch_conversion_settings = None
             self.progress_panel.complete_conversion()
 
     def cancel_conversion(self):
@@ -353,6 +363,8 @@ class MainApplication:
         
         VideoConverter.cancel_conversion()
         self.add_log("変換をキャンセルしました")
+        # バッチ処理設定をクリア
+        self.batch_conversion_settings = None
         self.progress_panel.complete_conversion()
 
     def show_compression_results(self):

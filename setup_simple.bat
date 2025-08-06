@@ -60,6 +60,6 @@ echo =====================================
 echo.
 echo You can now run the application using:
 echo   launch.bat  (recommended)
-echo   run.bat     (direct execution)
+echo   run_cui.bat (direct execution)
 echo.
 pause
