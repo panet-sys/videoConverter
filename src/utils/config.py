@@ -1,5 +1,5 @@
 """
-設定管理モジュール
+設定管理モジュール - 統一パス処理システム
 """
 import os
 import sys
@@ -7,68 +7,115 @@ import locale
 
 # システムのデフォルトエンコーディングを確認
 system_encoding = locale.getpreferredencoding()
-print(f"システムエンコーディング: {system_encoding}")
 
-def get_app_directory():
-    """アプリケーションディレクトリを取得（ポータブル環境対応）"""
+def detect_execution_environment():
+    """実行環境を検出"""
     if getattr(sys, 'frozen', False):
-        # PyInstallerでバンドルされた場合は実行ファイルのディレクトリ
-        return os.path.dirname(sys.executable)
+        return 'exe'  # PyInstaller EXE
+    elif hasattr(sys, '_MEIPASS'):
+        return 'exe_onefile'  # PyInstaller onefile
     else:
-        # 通常のPython実行の場合（ポータブル環境を含む）
-        # main.pyがあるディレクトリを基準とする
-        main_script = os.path.abspath(sys.argv[0])
-        if main_script.endswith('.py') or main_script.endswith('.pyw'):
-            return os.path.dirname(main_script)
+        # Python実行環境 - venv or system
+        script_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+        venv_python = os.path.join(script_dir, 'venv', 'Scripts', 'python.exe')
+        if os.path.exists(venv_python):
+            return 'venv'  # venv環境
         else:
-            # フォールバック: srcディレクトリの3つ上
-            return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            return 'system'  # システムPython
+
+def get_base_directory():
+    """アプリケーションのベースディレクトリを取得（環境統一処理）"""
+    env_type = detect_execution_environment()
+    
+    if env_type == 'exe':
+        # PyInstaller EXE: 実行ファイルのディレクトリ
+        base_dir = os.path.dirname(sys.executable)
+    elif env_type == 'exe_onefile':
+        # PyInstaller onefile: 一時展開ディレクトリではなく、実行ファイルの場所
+        base_dir = os.path.dirname(sys.executable)
+    elif env_type == 'venv':
+        # venv環境: main.pyがあるディレクトリ
+        base_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+    else:
+        # システムPython: スクリプトファイルから推定
+        if os.path.basename(sys.argv[0]) in ['main.py', 'main.pyw']:
+            base_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+        else:
+            # フォールバック: このファイルから相対的に推定
+            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    
+    return os.path.abspath(base_dir)
 
 def get_resource_path(relative_path):
-    """リソースファイルのパスを取得（ポータブル環境対応）"""
-    if getattr(sys, 'frozen', False):
-        # PyInstallerでバンドルされた場合（onedir形式）
-        # 実行ファイルのディレクトリを基準とする
-        base_path = os.path.dirname(sys.executable)
-    else:
-        # 通常のPython実行の場合（venvポータブル環境を含む）
-        base_path = get_app_directory()
-    
+    """リソースファイルのパスを取得（環境統一処理）"""
+    base_path = get_base_directory()
     return os.path.join(base_path, relative_path)
 
-# アプリケーションディレクトリ
-APP_DIR = get_app_directory()
+# 実行環境情報を取得
+EXECUTION_ENV = detect_execution_environment()
+print(f"実行環境: {EXECUTION_ENV}")
+print(f"システムエンコーディング: {system_encoding}")
 
-# FFmpegのパス設定（onedir形式対応）
+# アプリケーションのベースディレクトリ
+APP_DIR = get_base_directory()
+
+# FFmpegのパス設定
 TOOLS_DIR = get_resource_path("tools")
 FFMPEG_DIR = os.path.join(TOOLS_DIR, "ffmpeg")
 FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", "ffmpeg.exe")
 FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", "ffprobe.exe")
 
-# フォルダのパス設定（ユーザーディレクトリ基準）
+# アプリケーションディレクトリ設定
 INPUT_DIR = os.path.join(APP_DIR, "input")
 OUTPUT_DIR = os.path.join(APP_DIR, "output")
-
-# 設定ディレクトリ（プリセット用）
 CONFIG_DIR = os.path.join(APP_DIR, "config")
 LOG_DIR = os.path.join(APP_DIR, "logs")
 
-# フォルダの作成（EXE版では実行ファイル周辺に作成）
-os.makedirs(INPUT_DIR, exist_ok=True)
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-os.makedirs(CONFIG_DIR, exist_ok=True)
-os.makedirs(LOG_DIR, exist_ok=True)
+# 必要なディレクトリの作成
+def ensure_directories():
+    """必要なディレクトリの確実な作成"""
+    directories = [INPUT_DIR, OUTPUT_DIR, CONFIG_DIR, LOG_DIR]
+    
+    # EXE版以外の場合はtoolsディレクトリも作成
+    if EXECUTION_ENV not in ['exe', 'exe_onefile']:
+        directories.append(TOOLS_DIR)
+    
+    for directory in directories:
+        try:
+            os.makedirs(directory, exist_ok=True)
+            print(f"ディレクトリ作成/確認: {directory}")
+        except Exception as e:
+            print(f"ディレクトリ作成エラー: {directory} - {e}")
 
-# EXE版でない場合のみtoolsディレクトリを作成
-if not getattr(sys, 'frozen', False):
-    os.makedirs(TOOLS_DIR, exist_ok=True)
-os.makedirs(CONFIG_DIR, exist_ok=True)
-os.makedirs(LOG_DIR, exist_ok=True)
+# ディレクトリを作成
+ensure_directories()
 
 # FFmpegダウンロードURL
 FFMPEG_DOWNLOAD_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 
-print(f"アプリケーションディレクトリ: {APP_DIR}")
-print(f"FFmpegパス: {FFMPEG_EXE}")
-print(f"入力フォルダ: {INPUT_DIR}")
-print(f"出力フォルダ: {OUTPUT_DIR}")
+# デバッグ情報出力
+print(f"ベースディレクトリ: {APP_DIR}")
+print(f"CONFIG_DIR: {CONFIG_DIR}")
+print(f"LOG_DIR: {LOG_DIR}")
+print(f"TOOLS_DIR: {TOOLS_DIR}")
+print(f"FFMPEG_EXE: {FFMPEG_EXE}")
+print(f"INPUT_DIR: {INPUT_DIR}")
+print(f"OUTPUT_DIR: {OUTPUT_DIR}")
+
+# パス存在確認
+critical_paths = {
+    'APP_DIR': APP_DIR,
+    'CONFIG_DIR': CONFIG_DIR,
+    'LOG_DIR': LOG_DIR,
+    'INPUT_DIR': INPUT_DIR,
+    'OUTPUT_DIR': OUTPUT_DIR
+}
+
+print("\n=== パス存在確認 ===")
+for name, path in critical_paths.items():
+    exists = os.path.exists(path)
+    print(f"{name}: {'✓' if exists else '✗'} {path}")
+
+print(f"\nFFmpeg確認:")
+print(f"FFMPEG_EXE: {'✓' if os.path.exists(FFMPEG_EXE) else '✗'} {FFMPEG_EXE}")
+print(f"FFPROBE_EXE: {'✓' if os.path.exists(FFPROBE_EXE) else '✗'} {FFPROBE_EXE}")

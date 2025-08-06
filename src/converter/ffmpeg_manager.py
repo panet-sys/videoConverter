@@ -18,7 +18,25 @@ class FFmpegManager:
     @staticmethod
     def check_ffmpeg():
         """FFmpegが利用可能かチェック"""
-        return os.path.exists(FFMPEG_EXE) and os.path.exists(FFPROBE_EXE)
+        ffmpeg_exists = os.path.exists(FFMPEG_EXE)
+        ffprobe_exists = os.path.exists(FFPROBE_EXE)
+        
+        print(f"FFmpeg確認: {FFMPEG_EXE} -> {'✓' if ffmpeg_exists else '✗'}")
+        print(f"FFprobe確認: {FFPROBE_EXE} -> {'✓' if ffprobe_exists else '✗'}")
+        
+        # ディレクトリ構造の確認（デバッグ用）
+        if not ffmpeg_exists or not ffprobe_exists:
+            ffmpeg_dir = os.path.dirname(FFMPEG_EXE)
+            if os.path.exists(ffmpeg_dir):
+                print(f"FFmpegディレクトリ内容: {os.listdir(ffmpeg_dir)}")
+            else:
+                print(f"FFmpegディレクトリが存在しません: {ffmpeg_dir}")
+                # 上位ディレクトリの確認
+                parent_dir = os.path.dirname(ffmpeg_dir)
+                if os.path.exists(parent_dir):
+                    print(f"親ディレクトリ内容: {os.listdir(parent_dir)}")
+        
+        return ffmpeg_exists and ffprobe_exists
 
     @staticmethod
     def download_ffmpeg(progress_callback=None, completion_callback=None):
@@ -26,11 +44,25 @@ class FFmpegManager:
         def run_download():
             try:
                 logger.log("FFmpegのダウンロードを開始")
+                print(f"TOOLSディレクトリ: {TOOLS_DIR}")
+                print(f"FFMPEGディレクトリ: {FFMPEG_DIR}")
+
+                # TOOLSディレクトリの確認・作成
+                os.makedirs(TOOLS_DIR, exist_ok=True)
+                print(f"TOOLSディレクトリ作成完了: {TOOLS_DIR}")
 
                 # ダウンロード
                 temp_zip = os.path.join(TOOLS_DIR, "ffmpeg.zip")
                 logger.log(f"FFmpegをダウンロード中: {FFMPEG_DOWNLOAD_URL}")
+                print(f"一時ファイル: {temp_zip}")
                 urllib.request.urlretrieve(FFMPEG_DOWNLOAD_URL, temp_zip)
+                
+                # ダウンロードファイルの確認
+                if os.path.exists(temp_zip):
+                    zip_size = os.path.getsize(temp_zip)
+                    print(f"ダウンロード完了: {zip_size} bytes")
+                else:
+                    raise FileNotFoundError(f"ダウンロードファイルが見つかりません: {temp_zip}")
 
                 # 既存のディレクトリを削除
                 if os.path.exists(FFMPEG_DIR):

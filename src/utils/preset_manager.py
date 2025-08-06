@@ -26,17 +26,27 @@ class PresetManager:
     def load_presets(self):
         """デフォルトプリセット設定を読み込み"""
         try:
+            print(f"デフォルトプリセットファイル確認: {self.presets_file}")
             if os.path.exists(self.presets_file):
                 with open(self.presets_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                     self.default_presets = data.get('default_presets', {})
                 logger.log(f"デフォルトプリセット設定を読み込みました: {len(self.default_presets)}個")
+                print(f"読み込み完了: {list(self.default_presets.keys())}")
             else:
                 # 初回起動時は空のデフォルトプリセット
                 self.default_presets = {}
-                logger.log("デフォルトプリセットファイルが見つかりません")
+                logger.log(f"デフォルトプリセットファイルが見つかりません: {self.presets_file}")
+                print(f"プリセットファイルが見つかりません: {self.presets_file}")
+                # CONFIG_DIRの内容を確認
+                config_dir = os.path.dirname(self.presets_file)
+                if os.path.exists(config_dir):
+                    print(f"CONFIGディレクトリの内容: {os.listdir(config_dir)}")
+                else:
+                    print(f"CONFIGディレクトリが存在しません: {config_dir}")
         except Exception as e:
             logger.log(f"デフォルトプリセット設定の読み込みに失敗: {str(e)}", "ERROR")
+            print(f"プリセット読み込みエラー: {e}")
             self.default_presets = {}
 
     def load_user_presets(self):

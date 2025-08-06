@@ -9,17 +9,24 @@ import subprocess
 
 def main():
     """メインランチャー処理"""
-    # ランチャーのディレクトリを取得
+    # ランチャーのディレクトリを取得（確実なパス処理）
     if getattr(sys, 'frozen', False):
-        # PyInstaller実行時
+        # PyInstaller実行時 - 実行ファイルのディレクトリ
         launcher_dir = os.path.dirname(sys.executable)
+        print(f"EXEランチャー実行: {sys.executable}")
     else:
-        # 通常のPython実行時
+        # 通常のPython実行時 - スクリプトファイルのディレクトリ
         launcher_dir = os.path.dirname(os.path.abspath(__file__))
+        print(f"Pythonランチャー実行: {__file__}")
+    
+    print(f"ランチャーディレクトリ: {launcher_dir}")
     
     # venv環境のPythonパス
     venv_python = os.path.join(launcher_dir, "venv", "Scripts", "python.exe")
     main_script = os.path.join(launcher_dir, "main.pyw")
+    
+    print(f"venv Python: {venv_python}")
+    print(f"メインスクリプト: {main_script}")
     
     # venv環境の存在確認
     if not os.path.exists(venv_python):

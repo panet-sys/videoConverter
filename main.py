@@ -47,46 +47,15 @@ def check_python_version():
         )
         sys.exit(1)
 
-def check_portable_environment():
-    """ポータブル環境の検出"""
-    # PyInstallerでの実行時は_MEIPASSを使用
-    if getattr(sys, 'frozen', False):
-        script_dir = os.path.dirname(sys.executable)
-        print("EXE版で実行中")
-        return "exe"
-    else:
-        script_dir = os.path.dirname(os.path.abspath(__file__))
-        portable_python = os.path.join(script_dir, 'python-portable', 'python.exe')
-        
-        if os.path.exists(portable_python):
-            print("ポータブル版Python環境で実行中")
-            return "portable"
-        else:
-            print("システムPython環境で実行中")
-            return "system"
-
-def get_resource_path(relative_path):
-    """リソースファイルのパスを取得（PyInstaller対応）"""
-    if getattr(sys, 'frozen', False):
-        # PyInstallerでバンドルされた場合
-        base_path = sys._MEIPASS
-    else:
-        # 通常のPython実行の場合
-        base_path = os.path.dirname(os.path.abspath(__file__))
-    
-    return os.path.join(base_path, relative_path)
-
 # プロジェクトのsrcディレクトリをパスに追加
-if getattr(sys, 'frozen', False):
-    # PyInstallerでの実行時
-    sys.path.insert(0, get_resource_path('src'))
-else:
-    # 通常のPython実行時
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+src_path = os.path.join(os.path.dirname(__file__), 'src')
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
 
 try:
     from src.gui.main_app import MainApplication
     from src.utils.logger import logger
+    from src.utils.config import EXECUTION_ENV
 except ImportError as e:
     messagebox.showerror("エラー", f"必要なモジュールが見つかりません: {e}")
     sys.exit(1)
@@ -103,8 +72,8 @@ def main():
         # Python バージョンチェック
         check_python_version()
         
-        # ポータブル環境の検出
-        env_type = check_portable_environment()
+        # 実行環境情報を表示
+        print(f"実行環境タイプ: {EXECUTION_ENV}")
         
         # Tkinterルートウィンドウを作成
         root = tk.Tk()
@@ -113,12 +82,13 @@ def main():
         app = MainApplication(root)
         
         # ウィンドウタイトルに実行環境を表示
-        if env_type == "exe":
-            root.title("動画変換ツール (EXE版)")
-        elif env_type == "portable":
-            root.title("動画変換ツール (ポータブル版)")
-        else:
-            root.title("動画変換ツール")
+        env_titles = {
+            'exe': '動画変換ツール (EXE版)',
+            'exe_onefile': '動画変換ツール (EXE版)',
+            'venv': '動画変換ツール (ポータブル版)',
+            'system': '動画変換ツール'
+        }
+        root.title(env_titles.get(EXECUTION_ENV, '動画変換ツール'))
 
         # イベントループ開始
         root.mainloop()

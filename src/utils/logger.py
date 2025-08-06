@@ -8,17 +8,31 @@ from .config import LOG_DIR
 
 class Logger:
     def __init__(self, clear_on_init=False):
-        # ログファイルをLOG_DIRに配置
+        # 現在のタイムスタンプでログファイル名を生成
         timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+        
+        # ログファイルパス設定（config.pyのLOG_DIRを使用）
         self.session_log_file = os.path.join(LOG_DIR, f'conversion_{timestamp}.log')
         self.latest_log_file = os.path.join(LOG_DIR, 'latest_conversion.log')
         
-        # 旧形式の互換性保持
-        self.log_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'conversion_log.txt')
+        # 旧形式互換用（プロジェクトルート）
+        try:
+            from .config import APP_DIR
+            self.log_file = os.path.join(APP_DIR, 'conversion_log.txt')
+        except ImportError:
+            # フォールバック：相対パス
+            self.log_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'conversion_log.txt')
         
         self.gui_callback = None
         self.initialized = False
         self.session_logs = []  # セッション中のログを保持
+
+        # ログディレクトリの存在確認・作成
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            print(f"ログディレクトリ確認: {LOG_DIR}")
+        except Exception as e:
+            print(f"ログディレクトリ作成エラー: {e}")
 
         # 初期化時にログクリアを指定された場合
         if clear_on_init:
@@ -27,6 +41,7 @@ class Logger:
         # セッション開始ログ
         self.log("=" * 80, "SESSION")
         self.log(f"動画変換セッション開始 - {timestamp}", "SESSION")
+        self.log(f"ログファイル: {self.session_log_file}", "SESSION")
         self.log("=" * 80, "SESSION")
 
     def clear_log_file(self):

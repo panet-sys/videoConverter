@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 
-set "PORTABLE_DIR=dist\VideoConverter_Portable"
+set "PORTABLE_DIR=dist\VideoConverter"
 
 :: 呼び出し元の確認（引数で制御）
 if "%1"=="auto" (
