@@ -123,6 +123,73 @@ class InfoPanel(ttk.LabelFrame):
             print(f"動画情報表示エラー: {str(e)}")
 
 
+    def display_processing_file(self, file_path, current_index, total_files, original_size=None):
+        """バッチ処理中の現在処理ファイル情報を表示"""
+        try:
+            filename = os.path.basename(file_path)
+            # 進捗表示付きのファイル名
+            progress_text = f"処理中 ({current_index + 1}/{total_files})"
+            self.file_name_var.set(f"{progress_text}: {filename}")
+
+            # 基本情報をクリア（処理中は詳細情報は不要）
+            self.size_info_var.set("処理中...")
+            self.duration_info_var.set("")
+            self.bitrate_info_var.set("")
+            self.audio_info_var.set("")
+            
+            # 元ファイルサイズのみ表示
+            if original_size is not None:
+                if original_size < 1024 * 1024:
+                    size_str = f"{original_size / 1024:.1f} KB"
+                elif original_size < 1024 * 1024 * 1024:
+                    size_str = f"{original_size / (1024 * 1024):.1f} MB"
+                else:
+                    size_str = f"{original_size / (1024 * 1024 * 1024):.2f} GB"
+                self.file_size_var.set(f"元ファイルサイズ: {size_str}")
+            else:
+                self.file_size_var.set("元ファイルサイズ: 確認中...")
+            
+        except Exception as e:
+            print(f"処理中ファイル情報表示エラー: {str(e)}")
+
+    def display_conversion_complete(self, input_file, output_file, current_index, total_files):
+        """個別ファイル変換完了時の情報表示"""
+        try:
+            filename = os.path.basename(output_file)
+            progress_text = f"完了 ({current_index + 1}/{total_files})"
+            self.file_name_var.set(f"{progress_text}: {filename}")
+            
+            # ファイルサイズ比較
+            original_size = os.path.getsize(input_file) if os.path.exists(input_file) else 0
+            output_size = os.path.getsize(output_file) if os.path.exists(output_file) else 0
+            
+            def format_size(size_bytes):
+                if size_bytes >= 1024 * 1024 * 1024:
+                    return f"{size_bytes / (1024 * 1024 * 1024):.2f} GB"
+                elif size_bytes >= 1024 * 1024:
+                    return f"{size_bytes / (1024 * 1024):.1f} MB"
+                else:
+                    return f"{size_bytes / 1024:.1f} KB"
+            
+            if original_size > 0 and output_size > 0:
+                compression_ratio = (original_size - output_size) / original_size * 100
+                size_info = f"元: {format_size(original_size)} → 後: {format_size(output_size)}"
+                if compression_ratio > 0:
+                    size_info += f" (圧縮率: {compression_ratio:.1f}%)"
+                else:
+                    size_info += f" (拡大: {abs(compression_ratio):.1f}%)"
+            else:
+                size_info = "サイズ情報取得エラー"
+                
+            self.file_size_var.set(size_info)
+            self.size_info_var.set("変換完了")
+            self.duration_info_var.set("")
+            self.bitrate_info_var.set("")
+            self.audio_info_var.set("")
+            
+        except Exception as e:
+            print(f"変換完了情報表示エラー: {str(e)}")
+
     def display_compression_results(self, stats):
         """圧縮結果を表示"""
         try:

@@ -126,20 +126,24 @@ class MainApplication:
         self.files_to_convert = selected_files
         self.selected_file_index = selected_index if selected_index is not None else (0 if selected_files else None)
 
+        # バッチ処理中は情報パネルの更新をスキップ（処理への影響を防ぐ）
+        if hasattr(self, 'batch_conversion_settings') and self.batch_conversion_settings is not None:
+            return
+
         # 選択されたファイルがある場合
         if selected_files:
             # モードに応じて情報表示を切り替え
             is_batch_mode = self.progress_panel.get_batch_mode()
             if is_batch_mode:
-                # バッチモード: 全ファイル情報を表示
+                # バッチモード: 常に全ファイルの総合情報を表示（選択に関係なく）
                 self.info_panel.display_batch_info(selected_files)
             else:
-                # 単体モード: 選択されたファイル情報を表示
-                self.info_panel.display_batch_info(selected_files, self.selected_file_index)
-                
-            # 詳細な動画情報は最初のファイルから取得（サイズ予測用）
-            first_file = selected_files[0]
-            self.display_video_info(first_file)
+                # 単体モード: 選択されたファイルの詳細情報を表示
+                if self.selected_file_index is not None and 0 <= self.selected_file_index < len(selected_files):
+                    target_file = selected_files[self.selected_file_index]
+                else:
+                    target_file = selected_files[0]  # フォールバック
+                self.display_video_info(target_file)
             
             # 変換ボタンを有効化
             self.progress_panel.enable_convert_button()
@@ -152,6 +156,10 @@ class MainApplication:
     def display_video_info(self, file_path):
         """選択されたファイルの動画情報を表示"""
         try:
+            # デバッグ用ログ
+            filename = os.path.basename(file_path)
+            self.add_log(f"ファイル情報を取得中: {filename}", "DEBUG")
+            
             # 動画情報を取得
             self.current_video_info = FFmpegManager.get_video_info(file_path)
 
@@ -179,12 +187,23 @@ class MainApplication:
         # 情報パネルのモードを更新
         self.info_panel.set_batch_mode(is_batch_mode)
         
+        # バッチ処理中は情報パネルの更新をスキップ（処理への影響を防ぐ）
+        if hasattr(self, 'batch_conversion_settings') and self.batch_conversion_settings is not None:
+            return
+        
         # ファイル情報を再表示
         if self.files_to_convert:
             if is_batch_mode:
+                # バッチモード: 常に全ファイルの総合情報を表示（選択に関係なく）
                 self.info_panel.display_batch_info(self.files_to_convert)
             else:
-                self.info_panel.display_batch_info(self.files_to_convert, self.selected_file_index)
+                # 単体モード: 選択されたファイルの詳細情報を表示
+                if self.selected_file_index is not None and 0 <= self.selected_file_index < len(self.files_to_convert):
+                    target_file = self.files_to_convert[self.selected_file_index]
+                    self.display_video_info(target_file)
+                else:
+                    # フォールバック
+                    self.display_video_info(self.files_to_convert[0])
 
     def add_log(self, message, level="INFO"):
         """ログメッセージを追加"""
@@ -294,6 +313,18 @@ class MainApplication:
         input_file = self.current_conversion_files[self.current_file_index]
         # バッチ処理中は変換開始時点の設定を使用
         settings = self.batch_conversion_settings
+        
+        # 現在処理中のファイル情報を表示
+        try:
+            original_size = os.path.getsize(input_file) if os.path.exists(input_file) else None
+            self.info_panel.display_processing_file(
+                input_file, 
+                self.current_file_index, 
+                len(self.current_conversion_files),
+                original_size
+            )
+        except Exception as e:
+            self.add_log(f"処理ファイル情報表示エラー: {str(e)}", "WARNING")
 
         # 出力ファイル名を生成
         base_name = os.path.splitext(os.path.basename(input_file))[0]
@@ -345,12 +376,20 @@ class MainApplication:
                 self.conversion_stats['total_output_size'] += output_size
                 self.conversion_stats['processed_files'] += 1
                 
+                # 個別ファイル変換完了情報を表示
+                self.info_panel.display_conversion_complete(
+                    input_file, output_file, 
+                    self.current_file_index, 
+                    len(self.current_conversion_files)
+                )
+                
             except Exception as e:
                 self.add_log(f"ファイルサイズ集計エラー: {str(e)}", "WARNING")
             
             # 次のファイルに進む
             self.current_file_index += 1
-            self.convert_next_file()
+            # 短い間隔で次のファイル処理表示が見られるよう少し待つ
+            self.root.after(1000, self.convert_next_file)
         else:
             self.add_log(f"変換エラー: {message}", "ERROR")
             # バッチ処理設定をクリア
