@@ -4,7 +4,6 @@
 import tkinter as tk
 from tkinter import ttk, filedialog
 import os
-import platform
 
 from ..utils.config import INPUT_DIR
 
@@ -211,101 +210,30 @@ class FileListPanel(ttk.LabelFrame):
         return self.files_to_convert.copy()
 
     def setup_drag_and_drop(self):
-        """ドラッグアンドドロップの設定"""
-        if platform.system() == "Windows":
-            # ウィンドウが完全に初期化された後に設定
-            self.after_idle(self._setup_windows_drag_drop)
-        else:
-            # Windows以外では標準的なイベントバインディングのみ
-            self._setup_basic_drop_visual()
-
-    def _setup_windows_drag_drop(self):
-        """Windows用ドラッグアンドドロップ設定"""
+        """tkinterdnd2 を使用してドラッグアンドドロップを設定"""
         try:
-            # Windows APIを使用してドラッグアンドドロップを有効化
-            import ctypes
-            from ctypes import wintypes
-            
-            # ウィンドウが描画されるまで少し待つ
-            self.file_listbox.update_idletasks()
-            
-            # ウィンドウハンドルを取得
-            hwnd = self.file_listbox.winfo_id()
-            if not hwnd:
-                print("ウィンドウハンドルの取得に失敗")
-                self._setup_basic_drop_visual()
-                return
-            
-            # DragAcceptFiles APIを呼び出してドラッグアンドドロップを有効化
-            ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
-            print(f"ドラッグアンドドロップを有効化しました (HWND: {hwnd})")
-            
-            # WM_DROPFILES メッセージを処理するためのフック
-            self._original_wndproc = None
-            self._setup_drop_handler(hwnd)
-            
-        except ImportError:
-            # ctypesがない場合は基本的な視覚効果のみ
-            print("ctypesが利用できません。基本視覚効果のみ有効化します")
-            self._setup_basic_drop_visual()
+            self.file_listbox.drop_target_register('DND_FILES')
+            self.file_listbox.dnd_bind('<<Drop>>', self._on_drop)
         except Exception as e:
-            print(f"ドラッグアンドドロップ設定エラー: {e}")
-            self._setup_basic_drop_visual()
+            print(f"ドラッグアンドドロップ設定エラー (tkinterdnd2): {e}")
 
-    def _setup_drop_handler(self, hwnd):
-        """ドロップハンドラーの設定"""
+    def _on_drop(self, event):
+        """ファイルがドロップされた際のイベントハンドラ"""
         try:
-            import ctypes
-            from ctypes import wintypes
+            # event.data は Tcl/Tk のリスト形式（例: '{/path/to/file with spaces} /path/to/another'）
+            # これを適切に分割するために tk.splitlist を使用
+            paths = self.tk.splitlist(event.data)
             
-            # WndProcの型定義
-            WNDPROC = ctypes.WINFUNCTYPE(wintypes.LPARAM, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+            # パスをクリーンアップ
+            cleaned_paths = [path.strip() for path in paths if path.strip()]
             
-            def drop_wndproc(hwnd, msg, wparam, lparam):
-                WM_DROPFILES = 0x0233
-                if msg == WM_DROPFILES:
-                    self._handle_dropped_files(wparam)
-                    return 0
-                # 元のウィンドウプロシージャを呼び出し
-                if self._original_wndproc:
-                    return ctypes.windll.user32.CallWindowProcW(self._original_wndproc, hwnd, msg, wparam, lparam)
-                return ctypes.windll.user32.DefWindowProcW(hwnd, msg, wparam, lparam)
-            
-            # 新しいWndProcを設定
-            self._drop_wndproc = drop_wndproc
-            self._original_wndproc = ctypes.windll.user32.SetWindowLongPtrW(
-                hwnd, -4,  # GWL_WNDPROC
-                ctypes.cast(self._drop_wndproc, ctypes.c_void_p).value
-            )
-        except Exception as e:
-            print(f"ドロップハンドラー設定エラー: {e}")
-
-    def _handle_dropped_files(self, hdrop):
-        """ドロップされたファイルを処理"""
-        try:
-            import ctypes
-            from ctypes import wintypes
-            
-            # ドロップされたファイル数を取得
-            file_count = ctypes.windll.shell32.DragQueryFileW(hdrop, 0xFFFFFFFF, None, 0)
-            
-            dropped_paths = []
-            for i in range(file_count):
-                # ファイルパスの長さを取得
-                path_length = ctypes.windll.shell32.DragQueryFileW(hdrop, i, None, 0)
-                # バッファを確保してファイルパスを取得
-                buffer = ctypes.create_unicode_buffer(path_length + 1)
-                ctypes.windll.shell32.DragQueryFileW(hdrop, i, buffer, path_length + 1)
-                dropped_paths.append(buffer.value)
-            
-            # ドロップ処理を終了
-            ctypes.windll.shell32.DragFinish(hdrop)
-            
-            # ファイル処理を別スレッドで実行（UIをブロックしないため）
-            self.after_idle(lambda: self._process_dropped_paths(dropped_paths))
+            # ファイル処理
+            self.after_idle(lambda: self._process_dropped_paths(cleaned_paths))
             
         except Exception as e:
-            print(f"ドロップファイル処理エラー: {e}")
+            print(f"ドロップイベント処理エラー: {e}")
+            from tkinter import messagebox
+            messagebox.showerror("エラー", f"ファイルのドロップ処理中にエラーが発生しました:\n{e}")
 
     def _process_dropped_paths(self, paths):
         """ドロップされたパスを処理"""
@@ -339,16 +267,3 @@ class FileListPanel(ttk.LabelFrame):
         except OSError as e:
             print(f"フォルダスキャンエラー: {e}")
         return video_files
-
-    def _setup_basic_drop_visual(self):
-        """基本的なドロップ視覚効果（全プラットフォーム対応）"""
-        # ドラッグオーバー時の視覚効果
-        def on_drag_enter(event):
-            self.file_listbox.configure(bg="#e6f3ff")
-        
-        def on_drag_leave(event):
-            self.file_listbox.configure(bg="white")
-        
-        # イベントバインディング（限定的）
-        self.file_listbox.bind("<Enter>", on_drag_enter)
-        self.file_listbox.bind("<Leave>", on_drag_leave)
