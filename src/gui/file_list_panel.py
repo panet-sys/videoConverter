@@ -218,26 +218,41 @@ class FileListPanel(ttk.LabelFrame):
                 print("警告: TkinterDnDルートウィンドウが設定されていません")
                 return
 
-            # ルートウィンドウのtkインスタンスを使用してD&D機能を登録
+            # TkinterDnD.Tk()で作成されたルートウィンドウの子ウィジェットは
+            # DnDWrapperのメソッド（drop_target_register, dnd_bind）を継承している
+
             # パネル全体（self）をドロップターゲットとして設定
             try:
-                # tkinterdnd2の登録メソッドを直接呼び出し
-                # ウィジェットのTclパス名（self._w）を使用
-                self.tk_root.tk.call('tkdnd::drop_target', 'register', self._w, 'DND_Files')
-                self.bind('<<Drop>>', self._on_drop, '+')
+                # メソッドの存在確認
+                if not hasattr(self, 'drop_target_register'):
+                    print("警告: drop_target_registerメソッドがありません")
+                    print(f"  - 親クラス: {self.__class__.__mro__}")
+                    return
+
+                # DND_Files（ファイルドロップ）を登録
+                self.drop_target_register('DND_Files')
+
+                # <<Drop>>イベントにハンドラをバインド
+                # dnd_bind()を使用（通常のbind()ではない）
+                self.dnd_bind('<<Drop>>', self._on_drop_dnd)
+
                 print("[OK] D&D機能を有効化しました (パネル全体)")
             except Exception as inner_e:
                 print(f"D&D登録エラー: {inner_e}")
-                # フォールバック: リストボックスにのみ設定
-                print("フォールバック: リストボックスのみにD&D設定")
-                self.tk_root.tk.call('tkdnd::drop_target', 'register', self.file_listbox._w, 'DND_Files')
-                self.file_listbox.bind('<<Drop>>', self._on_drop, '+')
-                print("[OK] D&D機能を有効化しました (リストボックスのみ)")
+                import traceback
+                traceback.print_exc()
 
         except Exception as e:
             print(f"ドラッグアンドドロップ設定エラー (tkinterdnd2): {e}")
             import traceback
             traceback.print_exc()
+
+    def _on_drop_dnd(self, event):
+        """DnDWrapperから呼び出されるドロップハンドラ"""
+        print(f"ドロップイベント発生: {event.data}")
+        # 既存の_on_dropメソッドを呼び出し
+        self._on_drop(event)
+        return 'copy'  # ドロップアクションを返す（必須）
 
     def _on_drop(self, event):
         """ファイルがドロップされた際のイベントハンドラ"""
