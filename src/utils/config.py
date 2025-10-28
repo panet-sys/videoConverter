@@ -114,8 +114,11 @@ critical_paths = {
 print("\n=== パス存在確認 ===")
 for name, path in critical_paths.items():
     exists = os.path.exists(path)
-    print(f"{name}: {'✓' if exists else '✗'} {path}")
+    status_mark = '[OK]' if exists else '[NG]'
+    print(f"{name}: {status_mark} {path}")
 
 print(f"\nFFmpeg確認:")
-print(f"FFMPEG_EXE: {'✓' if os.path.exists(FFMPEG_EXE) else '✗'} {FFMPEG_EXE}")
-print(f"FFPROBE_EXE: {'✓' if os.path.exists(FFPROBE_EXE) else '✗'} {FFPROBE_EXE}")
+ffmpeg_exists = os.path.exists(FFMPEG_EXE)
+ffprobe_exists = os.path.exists(FFPROBE_EXE)
+print(f"FFMPEG_EXE: {'[OK]' if ffmpeg_exists else '[NG]'} {FFMPEG_EXE}")
+print(f"FFPROBE_EXE: {'[OK]' if ffprobe_exists else '[NG]'} {FFPROBE_EXE}")

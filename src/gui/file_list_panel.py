@@ -13,9 +13,10 @@ VIDEO_FILTER = " ".join([f"*{ext}" for ext in VIDEO_EXTENSIONS])
 
 
 class FileListPanel(ttk.LabelFrame):
-    def __init__(self, parent, selection_callback):
+    def __init__(self, parent, selection_callback, tk_root=None):
         super().__init__(parent, text="入力ファイル", padding=5)
         self.selection_callback = selection_callback
+        self.tk_root = tk_root  # TkinterDnD.Tk()インスタンスの参照
         self.files_to_convert = []
         self.create_widgets()
         self.setup_drag_and_drop()
@@ -212,10 +213,20 @@ class FileListPanel(ttk.LabelFrame):
     def setup_drag_and_drop(self):
         """tkinterdnd2 を使用してドラッグアンドドロップを設定"""
         try:
+            # メソッドの存在確認
+            if not hasattr(self.file_listbox, 'drop_target_register'):
+                print("警告: tkinterdnd2が有効でないため、D&D機能は無効です")
+                print(f"  - Listboxクラス: {type(self.file_listbox)}")
+                print(f"  - 利用可能なメソッド: {[m for m in dir(self.file_listbox) if 'drop' in m.lower() or 'dnd' in m.lower()]}")
+                return
+
             self.file_listbox.drop_target_register('DND_FILES')
             self.file_listbox.dnd_bind('<<Drop>>', self._on_drop)
+            print("[OK] D&D機能を有効化しました")
         except Exception as e:
             print(f"ドラッグアンドドロップ設定エラー (tkinterdnd2): {e}")
+            import traceback
+            traceback.print_exc()
 
     def _on_drop(self, event):
         """ファイルがドロップされた際のイベントハンドラ"""

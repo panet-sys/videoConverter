@@ -75,7 +75,8 @@ class MainApplication:
         top_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
         # ファイルリストパネル（左側）
-        self.file_list_panel = FileListPanel(top_frame, self.on_file_select)
+        # TkinterDnD.Tk()インスタンスを渡してD&D機能を有効化
+        self.file_list_panel = FileListPanel(top_frame, self.on_file_select, tk_root=self.root)
         self.file_list_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 5))
 
         # 情報表示パネル（右側）

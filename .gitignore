@@ -39,9 +39,13 @@ VideoConverter-v*/
 
 # PyInstaller関連
 *.manifest
-*.exe
+*.spec.bak
 venv/
 .env
+
+# ビルド済みEXE（リリース版以外）
+*.exe
+!dist/VideoConverter.exe
 
 # Python埋め込み版（ポータブル版）
 python-portable/
@@ -59,6 +63,10 @@ tools/ffmpeg/
 tools/*.exe
 tools/*.dll
 tools/doc/
+
+# 動画ファイル
+input/*
+output/*
 
 # 開発用ファイル
 # *.bat.bak

@@ -107,8 +107,10 @@ class FFmpegManager:
                 logger.log("内蔵FFmpegが見つかりません", "WARNING")
         else:
             # 開発版では従来の表示
-            print(f"FFmpeg確認: {ffmpeg_path} -> {'✓' if ffmpeg_exists else '✗'}")
-            print(f"FFprobe確認: {ffprobe_path} -> {'✓' if ffprobe_exists else '✗'}")
+            ffmpeg_status = '[OK]' if ffmpeg_exists else '[NG]'
+            ffprobe_status = '[OK]' if ffprobe_exists else '[NG]'
+            print(f"FFmpeg確認: {ffmpeg_path} -> {ffmpeg_status}")
+            print(f"FFprobe確認: {ffprobe_path} -> {ffprobe_status}")
         
         return ffmpeg_exists and ffprobe_exists
 
