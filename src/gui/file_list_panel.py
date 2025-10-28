@@ -213,16 +213,27 @@ class FileListPanel(ttk.LabelFrame):
     def setup_drag_and_drop(self):
         """tkinterdnd2 を使用してドラッグアンドドロップを設定"""
         try:
-            # メソッドの存在確認
-            if not hasattr(self.file_listbox, 'drop_target_register'):
-                print("警告: tkinterdnd2が有効でないため、D&D機能は無効です")
-                print(f"  - Listboxクラス: {type(self.file_listbox)}")
-                print(f"  - 利用可能なメソッド: {[m for m in dir(self.file_listbox) if 'drop' in m.lower() or 'dnd' in m.lower()]}")
+            # TkinterDnD.Tk()ルートウィンドウが必要
+            if not self.tk_root:
+                print("警告: TkinterDnDルートウィンドウが設定されていません")
                 return
 
-            self.file_listbox.drop_target_register('DND_FILES')
-            self.file_listbox.dnd_bind('<<Drop>>', self._on_drop)
-            print("[OK] D&D機能を有効化しました")
+            # ルートウィンドウのtkインスタンスを使用してD&D機能を登録
+            # パネル全体（self）をドロップターゲットとして設定
+            try:
+                # tkinterdnd2の登録メソッドを直接呼び出し
+                # ウィジェットのTclパス名（self._w）を使用
+                self.tk_root.tk.call('tkdnd::drop_target', 'register', self._w, 'DND_Files')
+                self.bind('<<Drop>>', self._on_drop, '+')
+                print("[OK] D&D機能を有効化しました (パネル全体)")
+            except Exception as inner_e:
+                print(f"D&D登録エラー: {inner_e}")
+                # フォールバック: リストボックスにのみ設定
+                print("フォールバック: リストボックスのみにD&D設定")
+                self.tk_root.tk.call('tkdnd::drop_target', 'register', self.file_listbox._w, 'DND_Files')
+                self.file_listbox.bind('<<Drop>>', self._on_drop, '+')
+                print("[OK] D&D機能を有効化しました (リストボックスのみ)")
+
         except Exception as e:
             print(f"ドラッグアンドドロップ設定エラー (tkinterdnd2): {e}")
             import traceback
