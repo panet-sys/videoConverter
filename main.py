@@ -53,11 +53,12 @@ if src_path not in sys.path:
     sys.path.insert(0, src_path)
 
 try:
+    from tkinterdnd2 import TkinterDnD
     from src.gui.main_app import MainApplication
     from src.utils.logger import logger
     from src.utils.config import EXECUTION_ENV
 except ImportError as e:
-    messagebox.showerror("エラー", f"必要なモジュールが見つかりません: {e}")
+    messagebox.showerror("エラー", f"必要なモジュールが見つかりません: {e}\n\n`pip install -r requirements.txt` を実行してください。")
     sys.exit(1)
 
 
@@ -74,9 +75,9 @@ def main():
         
         # 実行環境情報を表示
         print(f"実行環境タイプ: {EXECUTION_ENV}")
-        
-        # Tkinterルートウィンドウを作成
-        root = tk.Tk()
+
+        # Tkinterルートウィンドウを作成 (tkinterdnd2対応)
+        root = TkinterDnD.Tk()
 
         # アプリケーションを初期化
         app = MainApplication(root)
