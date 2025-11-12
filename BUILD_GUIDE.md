@@ -1,10 +1,15 @@
-# VideoConverter EXE化ビルドガイド
+# VideoConverter ビルドガイド (Windows/macOS)
 
 ## 概要
 
-このガイドでは、VideoConverterをPyInstallerを使用して単一の実行ファイル（EXE）にビルドする方法を説明します。
+このガイドでは、VideoConverterをPyInstallerを使用してスタンドアロンアプリケーションにビルドする方法を説明します。
+
+- **Windows**: 実行ファイル（EXE）
+- **macOS**: アプリケーションバンドル（.app）
 
 **最新の改善点:**
+- ✅ Windows/macOS クロスプラットフォーム対応
+- ✅ Intel Mac & Apple Silicon (M1/M2/M3) ネイティブ対応
 - ✅ tkinterdnd2完全対応（ドラッグ&ドロップ機能）
 - ✅ 自動依存関係チェック
 - ✅ 詳細なエラーメッセージ
@@ -14,26 +19,47 @@
 
 ## 必要要件
 
-### システム要件
+### Windows
+
+#### システム要件
 - **OS**: Windows 7 以降
 - **Python**: 3.7 以上（推奨: 3.11+）
 - **メモリ**: 最低 2GB RAM（ビルド時）
 - **ディスク**: 500MB 以上の空き容量
 
-### 必須ツール
+#### 必須ツール
 - Python（システムにインストール済み）
 - pip（Pythonパッケージマネージャー）
 
-### 依存ライブラリ
+#### 依存ライブラリ
 以下のライブラリが自動的にインストールされます：
 - `pyinstaller` - EXE化ツール
+- `tkinterdnd2` - ドラッグ&ドロップ機能
+
+### macOS
+
+#### システム要件
+- **OS**: macOS 10.13 (High Sierra) 以降
+- **アーキテクチャ**: Intel (x86_64) または Apple Silicon (arm64)
+- **Python**: 3.7 以上（推奨: 3.11+）
+- **メモリ**: 最低 2GB RAM（ビルド時）
+- **ディスク**: 500MB 以上の空き容量
+
+#### 必須ツール
+- Python 3（`python3` コマンドで利用可能）
+  - インストール方法: `brew install python3` または [python.org](https://www.python.org/downloads/)
+- pip（Pythonパッケージマネージャー）
+
+#### 依存ライブラリ
+以下のライブラリが自動的にインストールされます：
+- `pyinstaller` - Appバンドル化ツール
 - `tkinterdnd2` - ドラッグ&ドロップ機能
 
 ---
 
 ## ビルド手順
 
-### 方法1: 自動ビルド（推奨）
+### Windows: 方法1: 自動ビルド（推奨）
 
 最も簡単な方法です。以下のコマンドを実行するだけです。
 
@@ -54,9 +80,38 @@ build.bat
 
 **出力先**: `dist\VideoConverter.exe`
 
+### macOS: 方法1: 自動ビルド（推奨）
+
+最も簡単な方法です。以下のコマンドを実行するだけです。
+
+```bash
+chmod +x build.sh  # 初回のみ実行権限を付与
+./build.sh
+```
+
+**実行内容:**
+1. Python環境チェック（python3コマンド）
+2. 依存関係の自動インストール（PyInstaller、tkinterdnd2）
+3. 必須ファイルの確認
+4. 前回のビルドのクリーンアップ
+5. PyInstallerによるAppバンドル化
+6. 配布ファイルの準備
+7. README生成
+
+**所要時間**: 初回 3-5分、2回目以降 2-3分
+
+**出力先**:
+- Appバンドル: `dist/VideoConverter.app`
+- または単一ファイル: `dist/VideoConverter`
+
+**Apple Silicon (M1/M2/M3) での注意:**
+- ネイティブarm64ビルドを作成するには、Python 3.9以降のarm64ネイティブ版を使用してください
+- Homebrewでインストールした場合は自動的にarm64版が使用されます
+- Intel Mac用にビルドする場合は `arch -x86_64 python3 -m PyInstaller videoconverter_mac.spec` を使用
+
 ---
 
-### 方法2: 手動ビルド（上級者向け）
+### Windows: 方法2: 手動ビルド（上級者向け）
 
 より細かい制御が必要な場合の手順です。
 
@@ -84,6 +139,49 @@ python -m PyInstaller videoconverter.spec
 ```batch
 xcopy /s /e /y config dist\config\
 copy LICENSE_FFMPEG.txt dist\
+```
+
+### macOS: 方法2: 手動ビルド（上級者向け）
+
+より細かい制御が必要な場合の手順です。
+
+#### ステップ1: 依存関係のインストール
+
+```bash
+python3 -m pip install pyinstaller tkinterdnd2
+```
+
+#### ステップ2: 前回のビルドをクリーンアップ
+
+```bash
+rm -rf dist
+rm -rf build
+```
+
+#### ステップ3: PyInstallerでビルド
+
+```bash
+# macOS専用specファイルを使用（推奨）
+python3 -m PyInstaller videoconverter_mac.spec
+
+# または汎用specファイルを使用
+python3 -m PyInstaller videoconverter.spec
+```
+
+#### ステップ4: 配布ファイルのコピー
+
+Appバンドルが作成された場合:
+```bash
+# configフォルダをResourcesにコピー
+cp -r config dist/VideoConverter.app/Contents/Resources/
+cp LICENSE_FFMPEG.txt dist/VideoConverter.app/Contents/Resources/
+```
+
+単一ファイルが作成された場合:
+```bash
+# configフォルダを同じディレクトリにコピー
+cp -r config dist/
+cp LICENSE_FFMPEG.txt dist/
 ```
 
 ---
@@ -452,25 +550,61 @@ python -m PyInstaller videoconverter.spec
 
 **A:** Python 3.7-3.12 で動作確認済みです。ただし、最新の PyInstaller は Python 3.12 で最適化されています。
 
-### Q3: Linux/macOS版も作成できますか？
+### Q3: macOS版のビルドは簡単ですか？
 
-**A:** はい。各OSでビルドする必要があります：
-- **Linux**: `python -m PyInstaller videoconverter.spec`
-- **macOS**: `python -m PyInstaller videoconverter.spec`
+**A:** はい、Windows版と同じくらい簡単です：
+- **方法1（推奨）**: `./build.sh` を実行
+- **方法2（手動）**: `python3 -m PyInstaller videoconverter_mac.spec`
 
-ただし、現在の設定はWindows向けです。クロスプラットフォーム対応には spec ファイルの調整が必要です。
+macOS専用の `videoconverter_mac.spec` ファイルが用意されており、Appバンドルが自動的に作成されます。
 
-### Q4: コード署名は必要ですか？
+### Q4: Intel MacとApple Silicon（M1/M2/M3）の両方で動作しますか？
 
-**A:** 推奨ですが必須ではありません。署名なしの場合：
+**A:** はい、両方で動作します：
+- **Intel Mac (x86_64)**: そのままビルドすれば動作します
+- **Apple Silicon (arm64)**: Python 3.9以降のarm64ネイティブ版を使用すれば、ネイティブビルドが可能です
+- **Rosetta 2**: Intel Mac用のビルドもApple SiliconでRosetta 2経由で動作します
+
+**推奨設定**:
+- Intel Mac: `python3 -m PyInstaller videoconverter_mac.spec`
+- Apple Silicon (ネイティブ): `python3 -m PyInstaller videoconverter_mac.spec --target-arch arm64`
+- Apple Silicon (Intel互換): `arch -x86_64 python3 -m PyInstaller videoconverter_mac.spec`
+
+### Q5: macOSでGatekeeper警告が表示されます
+
+**A:** これは未署名のアプリケーションによる正常な動作です。解決方法：
+
+**方法1（一時的）**: 右クリック→「開く」で起動
+**方法2（永続的）**: ターミナルで以下を実行
+```bash
+xattr -cr VideoConverter.app
+```
+
+**方法3（開発者向け）**: コード署名を追加
+```bash
+# Apple Developer アカウントが必要
+codesign --force --deep --sign "Developer ID Application: Your Name" VideoConverter.app
+```
+
+### Q6: コード署名は必要ですか？
+
+**A:** 推奨ですが必須ではありません。
+
+**Windows**: 署名なしの場合：
 - Windows SmartScreen 警告が表示される可能性あり
 - アンチウイルスが誤検出する可能性あり
 
+**macOS**: 署名なしの場合：
+- Gatekeeper警告が表示されます
+- 右クリック→「開く」で回避可能
+
 コード署名の追加方法:
 ```python
+# videoconverter_mac.spec で設定
 exe = EXE(
     ...
-    codesign_identity='Your Certificate Name',
+    codesign_identity='Developer ID Application: Your Name',
+    entitlements_file='entitlements.plist',  # 必要に応じて
     ...
 )
 ```
@@ -489,6 +623,7 @@ exe = EXE(
 
 | バージョン | 日付 | 変更内容 |
 |-----------|------|---------|
+| 1.1 | 2025-11-12 | macOS対応追加（Intel/Apple Silicon両対応）|
 | 1.0 | 2025-01-xx | 初版作成、tkinterdnd2対応 |
 
 ---
