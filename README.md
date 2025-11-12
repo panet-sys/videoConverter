@@ -1,7 +1,14 @@
-# 動画変換ツール (WebM/MP4/WebP/HLS) - ポータブル版
+# 動画変換ツール (WebM/MP4/WebP/HLS) - クロスプラットフォーム対応
 
-**完全ポータブル対応**の動画ファイルを複数形式（WebM, MP4, WebP, HLS）に変換するための高機能GUIツールです。
+**Windows・macOS完全対応**の動画ファイルを複数形式（WebM, MP4, WebP, HLS）に変換するための高機能GUIツールです。
 Python環境が不要で、初回実行時に自動セットアップされます。プリセット管理、リアルタイムファイルサイズ予測、実際の圧縮結果表示機能を搭載し、直感的な操作で高品質な動画変換を実現します。
+
+## 💻 対応プラットフォーム
+
+- **Windows**: Windows 7以降（x64）
+- **macOS**: macOS 10.13 (High Sierra) 以降
+  - Intel Mac (x86_64)
+  - Apple Silicon (M1/M2/M3) - ネイティブarm64対応
 
 ## 🌟 主要機能
 
@@ -34,7 +41,9 @@ Python環境が不要で、初回実行時に自動セットアップされま�
 
 ## 🚀 クイックスタート
 
-### 開発環境での起動
+### Windows
+
+#### 開発環境での起動
 ```bash
 # 初回セットアップ（必要に応じて）
 setup_portable.bat
@@ -49,7 +58,7 @@ run_cui.bat
 python main.py
 ```
 
-### ポータブル版のビルド
+#### ポータブル版のビルド
 ```bash
 # ポータブル版の作成（推奨）
 build_portable.bat
@@ -58,11 +67,38 @@ build_portable.bat
 build_exe.bat
 ```
 
+### macOS
+
+#### 開発環境での起動
+```bash
+# 初回セットアップ（必要に応じて）
+./setup_portable.sh
+
+# 推奨：GUIモード（バックグラウンド実行）
+./run_gui.sh
+
+# デバッグ時：コンソールモード（デバッグ出力あり）
+./run_cui.sh
+
+# 従来の方法（システムPython環境が必要）
+python3 main.py
+```
+
+#### アプリケーションバンドルのビルド
+```bash
+# Appバンドルの作成
+./build.sh
+
+# ビルド後、dist/VideoConverter.app が作成されます
+```
+
 ## 📦 ビルド済みポータブル版の使用
+
+### Windows版
 
 ビルド後、`dist/VideoConverter/`フォルダには以下のファイルが作成されます：
 
-### 起動方法（優先順）
+#### 起動方法（優先順）
 
 1. **`VideoConverter.exe`** ← **最優先（使いやすい）**
    - PyInstaller製EXE、ワンクリック起動
@@ -76,10 +112,31 @@ build_exe.bat
    - `launch.bat`: venv環境での起動（コンソール表示）
    - `launch_nogui.bat`: venv環境での起動（コンソール非表示）
 
-### ビルドの改善点
+#### ビルドの改善点
 - **自動フォールバック**: EXE作成失敗時は自動で代替手段を作成
 - **複数形式**: onefile/onedir形式の両方に対応
 - **確実性**: PyInstallerに依存しないバッチ版を常に作成
+
+### macOS版
+
+ビルド後、`dist/`フォルダには以下のファイルが作成されます：
+
+#### 起動方法
+
+1. **`VideoConverter.app`** ← **推奨**
+   - macOSアプリケーションバンドル
+   - ダブルクリックで起動
+   - Finderからドラッグ&ドロップで使用可能
+
+#### 初回起動時の注意
+- macOSのGatekeeperにより警告が表示される場合があります
+- **解決方法1**: 右クリック（またはControlキー+クリック）→「開く」を選択
+- **解決方法2**: 「システム設定」→「プライバシーとセキュリティ」から許可
+- **解決方法3**: ターミナルで実行：`xattr -cr VideoConverter.app`
+
+#### 配布方法
+- **DMGイメージ作成**: `hdiutil create -volname VideoConverter -srcfolder dist/VideoConverter.app -ov -format UDZO dist/VideoConverter.dmg`
+- **ZIP圧縮**: `cd dist && zip -r VideoConverter.zip VideoConverter.app README.txt`
 
 ## 📖 使用方法
 
