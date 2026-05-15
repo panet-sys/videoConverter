@@ -90,7 +90,13 @@ class ProgressPanel(ttk.Frame):
         self.status_var.set("変換完了")
         self.progress_var.set(100)
 
+    def set_conversion_status(self, text):
+        """現在の変換アイテムのステータステキストを設定"""
+        self._conversion_prefix = text
+        self.status_var.set(f"{text} 0%")
+
     def update_progress(self, progress):
         """プログレス更新"""
         self.progress_var.set(progress)
-        self.status_var.set(f"変換中... {progress}%")
+        prefix = getattr(self, '_conversion_prefix', '変換中')
+        self.status_var.set(f"{prefix} {progress}%")

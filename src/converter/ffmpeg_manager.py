@@ -1,6 +1,7 @@
 """
 FFmpeg管理モジュール
 """
+import json
 import os
 import subprocess
 import threading
@@ -186,23 +187,26 @@ class FFmpegManager:
     @staticmethod
     def get_video_info(input_file):
         """動画ファイルの情報を取得（映像・音声含む）"""
+        empty = {
+            'width': 0, 'height': 0, 'duration': 0, 'bitrate': 0,
+            'fps': None, 'codec': None,
+            'audio_bitrate': 0, 'audio_channels': 0, 'audio_sample_rate': 0
+        }
         try:
             ffprobe_path = FFmpegManager.get_ffprobe_path()
-            # FFprobeで映像情報を取得
-            video_command = f'"{ffprobe_path}" -v error -select_streams v:0 -show_entries stream=width,height,duration,bit_rate -of csv=p=0 "{input_file}"'
+            cmd = (f'"{ffprobe_path}" -v error -show_streams -show_format '
+                   f'-of json "{input_file}"')
 
-            # プラットフォーム別でウィンドウ非表示設定
             startupinfo = None
             creation_flags = 0
             if platform.system() == "Windows":
-                # Windowsでコンソールウィンドウを非表示
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 startupinfo.wShowWindow = subprocess.SW_HIDE
                 creation_flags = subprocess.CREATE_NO_WINDOW
 
-            video_result = subprocess.run(
-                video_command,
+            result = subprocess.run(
+                cmd,
                 shell=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -213,74 +217,76 @@ class FFmpegManager:
                 creationflags=creation_flags
             )
 
-            # FFprobeで音声情報を取得
-            audio_command = f'"{ffprobe_path}" -v error -select_streams a:0 -show_entries stream=bit_rate,channels,sample_rate -of csv=p=0 "{input_file}"'
+            if result.returncode != 0 or not result.stdout.strip():
+                return empty
 
-            audio_result = subprocess.run(
-                audio_command,
-                shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                universal_newlines=True,
-                encoding='utf-8',
-                errors='replace',
-                startupinfo=startupinfo,
-                creationflags=creation_flags
-            )
+            data = json.loads(result.stdout)
+            video_info = dict(empty)
 
-            video_info = {
-                'width': 0,
-                'height': 0,
-                'duration': 0,
-                'bitrate': 0,
-                'audio_bitrate': 0,
-                'audio_channels': 0,
-                'audio_sample_rate': 0
-            }
+            fmt = data.get('format', {})
+            fmt_duration = fmt.get('duration')
+            fmt_bitrate = fmt.get('bit_rate')
 
-            # 映像情報の解析
-            if video_result.returncode == 0 and video_result.stdout:
-                parts = video_result.stdout.strip().split(',')
-                if len(parts) >= 3:
-                    width = parts[0] if parts[0] and parts[0] != 'N/A' else '0'
-                    height = parts[1] if parts[1] and parts[1] != 'N/A' else '0'
-                    duration = parts[2] if parts[2] and parts[2] != 'N/A' else '0'
-                    bitrate = parts[3] if len(parts) > 3 and parts[3] and parts[3] != 'N/A' else '0'
+            for stream in data.get('streams', []):
+                codec_type = stream.get('codec_type')
 
-                    video_info.update({
-                        'width': int(width) if width.isdigit() else 0,
-                        'height': int(height) if height.isdigit() else 0,
-                        'duration': float(duration) if duration and duration.replace('.', '').isdigit() else 0,
-                        'bitrate': int(bitrate) if bitrate.isdigit() else 0
-                    })
+                if codec_type == 'video' and video_info['width'] == 0:
+                    video_info['width'] = stream.get('width', 0) or 0
+                    video_info['height'] = stream.get('height', 0) or 0
+                    video_info['codec'] = stream.get('codec_name')
 
-            # 音声情報の解析
-            if audio_result.returncode == 0 and audio_result.stdout:
-                parts = audio_result.stdout.strip().split(',')
-                if len(parts) >= 1:
-                    audio_bitrate = parts[0] if parts[0] and parts[0] != 'N/A' else '0'
-                    audio_channels = parts[1] if len(parts) > 1 and parts[1] and parts[1] != 'N/A' else '0'
-                    audio_sample_rate = parts[2] if len(parts) > 2 and parts[2] and parts[2] != 'N/A' else '0'
+                    avg_fr = stream.get('avg_frame_rate', '')
+                    if avg_fr and '/' in avg_fr:
+                        try:
+                            num, den = avg_fr.split('/')
+                            fps_val = float(num) / float(den) if float(den) != 0 else 0
+                            if fps_val > 0:
+                                video_info['fps'] = round(fps_val, 2)
+                        except (ValueError, ZeroDivisionError):
+                            pass
 
-                    video_info.update({
-                        'audio_bitrate': int(audio_bitrate) if audio_bitrate.isdigit() else 0,
-                        'audio_channels': int(audio_channels) if audio_channels.isdigit() else 0,
-                        'audio_sample_rate': int(audio_sample_rate) if audio_sample_rate.isdigit() else 0
-                    })
+                    # stream-levelのduration/bitrateはMP4等でN/Aになりやすいのでformat-levelをフォールバックに使う
+                    s_dur = stream.get('duration')
+                    s_br = stream.get('bit_rate')
+                    dur_str = s_dur if s_dur and s_dur != 'N/A' else fmt_duration
+                    br_str = s_br if s_br and s_br != 'N/A' else fmt_bitrate
+                    try:
+                        if dur_str:
+                            video_info['duration'] = float(dur_str)
+                    except ValueError:
+                        pass
+                    try:
+                        if br_str:
+                            video_info['bitrate'] = int(br_str)
+                    except ValueError:
+                        pass
+
+                elif codec_type == 'audio' and video_info['audio_channels'] == 0:
+                    try:
+                        ab = stream.get('bit_rate')
+                        if ab and ab != 'N/A':
+                            video_info['audio_bitrate'] = int(ab)
+                    except ValueError:
+                        pass
+                    video_info['audio_channels'] = stream.get('channels', 0) or 0
+                    try:
+                        sr = stream.get('sample_rate', '0')
+                        video_info['audio_sample_rate'] = int(sr) if sr else 0
+                    except ValueError:
+                        pass
+
+            # durationがまだ0の場合はformat-levelで補完
+            if video_info['duration'] == 0 and fmt_duration:
+                try:
+                    video_info['duration'] = float(fmt_duration)
+                except ValueError:
+                    pass
 
             return video_info
 
         except Exception as e:
             logger.log(f"動画情報取得エラー: {str(e)}", "ERROR")
-            return {
-                'width': 0,
-                'height': 0,
-                'duration': 0,
-                'bitrate': 0,
-                'audio_bitrate': 0,
-                'audio_channels': 0,
-                'audio_sample_rate': 0
-            }
+            return empty
 
     @staticmethod
     def get_color_info(input_file):

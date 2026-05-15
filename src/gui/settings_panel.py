@@ -20,7 +20,10 @@ class SettingsPanel(ttk.LabelFrame):
 
     def create_widgets(self):
         """ウィジェットを作成"""
-        # 0行目：プリセット選択と管理ボタン
+        # 0行目：出力形式チェックボックス
+        self.create_format_checkboxes()
+
+        # 1行目：プリセット選択と管理ボタン
         preset_frame = ttk.Frame(self)
         preset_frame.pack(fill=tk.X, pady=2)
 
@@ -48,8 +51,8 @@ class SettingsPanel(ttk.LabelFrame):
 
         ttk.Button(preset_buttons_frame, text="保存", command=self.save_as_preset, width=6).pack(side=tk.LEFT, padx=(2, 0))
         ttk.Button(preset_buttons_frame, text="削除", command=self.delete_preset, width=6).pack(side=tk.LEFT, padx=(2, 0))
-        ttk.Button(preset_buttons_frame, text="エクスポート", command=self.export_presets, width=8).pack(side=tk.LEFT, padx=(2, 0))
-        ttk.Button(preset_buttons_frame, text="インポート", command=self.import_presets, width=8).pack(side=tk.LEFT, padx=(2, 0))
+        ttk.Button(preset_buttons_frame, text="エクスポート", command=self.export_presets, width=11).pack(side=tk.LEFT, padx=(2, 0))
+        ttk.Button(preset_buttons_frame, text="インポート", command=self.import_presets, width=11).pack(side=tk.LEFT, padx=(2, 0))
 
         # 1行目：サイズ、品質、フォーマット、アスペクト比
         row1_frame = ttk.Frame(self)
@@ -101,30 +104,18 @@ class SettingsPanel(ttk.LabelFrame):
 
         # 品質設定
         ttk.Label(row1_frame, text="品質:").pack(side=tk.LEFT, padx=(0, 5))
-        self.quality_var = tk.StringVar(value="中")
+        self.quality_var = tk.StringVar(value="中 (CRF 25)")
         self.quality_combo = ttk.Combobox(
             row1_frame,
             textvariable=self.quality_var,
-            values=["高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"],
-            width=12,
+            values=["最高品質 (Lossless)", "高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"],
+            width=16,
             state="readonly"
         )
         self.quality_combo.pack(side=tk.LEFT, padx=(0, 10))
-        
+
         # WebPプリセット変数（UIは削除、内部データとして保持）
         self.webp_preset_var = tk.StringVar(value="汎用")
-
-        # フォーマット設定
-        ttk.Label(row1_frame, text="形式:").pack(side=tk.LEFT, padx=(0, 5))
-        self.format_var = tk.StringVar(value="WebM")
-        format_combo = ttk.Combobox(
-            row1_frame,
-            textvariable=self.format_var,
-            values=["WebM", "MP4", "WebP", "HLS"],
-            width=8,
-            state="readonly"
-        )
-        format_combo.pack(side=tk.LEFT, padx=(0, 10))
 
         # アスペクト比維持
         self.aspect_var = tk.BooleanVar(value=True)
@@ -194,6 +185,18 @@ class SettingsPanel(ttk.LabelFrame):
         self.custom_bitrate_spinbox.pack(side=tk.LEFT)
         ttk.Label(self.custom_bitrate_frame, text="kbps").pack(side=tk.LEFT)
 
+        # FPS設定
+        ttk.Label(row2_frame, text="FPS:").pack(side=tk.LEFT, padx=(15, 5))
+        self.fps_var = tk.StringVar(value="元のまま")
+        self.fps_combo = ttk.Combobox(
+            row2_frame,
+            textvariable=self.fps_var,
+            values=["元のまま", "60fps", "30fps", "24fps", "15fps", "10fps"],
+            width=8,
+            state="readonly"
+        )
+        self.fps_combo.pack(side=tk.LEFT)
+
         # 2.5行目：音声設定
         audio_frame = ttk.Frame(self)
         audio_frame.pack(fill=tk.X, pady=2)
@@ -246,6 +249,27 @@ class SettingsPanel(ttk.LabelFrame):
 
         # 最後に選択されたプリセットを適用
         self.apply_initial_preset()
+
+    def create_format_checkboxes(self):
+        """出力形式チェックボックスを作成"""
+        format_frame = ttk.Frame(self)
+        format_frame.pack(fill=tk.X, pady=2)
+
+        ttk.Label(format_frame, text="出力形式:").pack(side=tk.LEFT, padx=(0, 5))
+
+        self.format_vars = {}
+        formats = [("MP4", True), ("WebM", True), ("WebP", False), ("HLS", False)]
+        for fmt_name, default in formats:
+            var = tk.BooleanVar(value=default)
+            self.format_vars[fmt_name] = var
+            ttk.Checkbutton(
+                format_frame,
+                text=fmt_name,
+                variable=var,
+                command=self.on_format_selection_changed
+            ).pack(side=tk.LEFT, padx=(0, 12))
+
+        ttk.Label(format_frame, text="(複数選択で一括書き出し)", font=("TkDefaultFont", 8), foreground="gray").pack(side=tk.LEFT)
 
     def create_scaling_settings(self):
         """高品質スケーリング設定を作成"""
@@ -327,8 +351,8 @@ class SettingsPanel(ttk.LabelFrame):
         )
         self.processing_time_label.pack(side=tk.LEFT, padx=(20, 0))
         
-        # 初期状態でWebP以外なら非表示
-        if self.format_var.get() != "WebP":
+        # 初期状態でWebP未選択なら非表示
+        if not self.format_vars.get('WebP', tk.BooleanVar()).get():
             self.scaling_frame.pack_forget()
         
         # 初期状態の設定
@@ -340,7 +364,6 @@ class SettingsPanel(ttk.LabelFrame):
         self.preset_var.trace('w', self.on_preset_changed)
         self.size_var.trace('w', self.on_size_changed)
         self.quality_var.trace('w', self.on_setting_changed)
-        self.format_var.trace('w', self.on_format_changed)
         self.aspect_var.trace('w', self.on_setting_changed)
         self.bitrate_preset_var.trace('w', self.on_bitrate_changed)
         self.bitrate_var.trace('w', self.on_setting_changed)
@@ -350,7 +373,8 @@ class SettingsPanel(ttk.LabelFrame):
         self.custom_height_var.trace('w', self.on_setting_changed)
         self.scaling_mode_var.trace('w', self.on_setting_changed)
         self.webp_preset_var.trace('w', self.on_setting_changed)
-        
+        self.fps_var.trace('w', self.on_setting_changed)
+
         # 高品質スケーリング設定のイベント
         self.scaling_enabled_var.trace('w', self.on_scaling_setting_changed)
         self.scaling_method_var.trace('w', self.on_scaling_method_changed)
@@ -379,49 +403,42 @@ class SettingsPanel(ttk.LabelFrame):
             self.custom_size_frame.pack_forget()
         self.on_setting_changed()
 
-    def on_format_changed(self, *args):
-        """フォーマット変更時の処理"""
-        selected_format = self.format_var.get()
-        if selected_format == "WebP":
-            # WebP選択時は音声設定を無効化し、「音声なし」に設定
+    def on_format_selection_changed(self):
+        """出力形式チェックボックス変更時の処理"""
+        self._update_format_ui()
+        self.on_setting_changed()
+
+    def _update_format_ui(self):
+        """フォーマット選択に応じて音声設定・スケーリング設定の表示を更新"""
+        webp_selected = self.format_vars.get('WebP', tk.BooleanVar()).get()
+        only_webp = self._is_only_webp()
+
+        if only_webp:
             self.audio_channels_var.set("音声なし")
             self.audio_bitrate_combo.config(state="disabled")
             self.audio_channels_combo.config(state="disabled")
             self.audio_bitrate_label.config(state="disabled")
             self.audio_channels_label.config(state="disabled")
             self.audio_bitrate_unit_label.config(state="disabled")
-            
-            # WebP専用品質設定に変更
-            self.quality_combo.config(values=["最高品質 (Lossless)", "高品質 (Q15)", "中品質 (Q30)", "低品質 (Q50)", "最低品質 (Q75)"])
-            if "CRF" in self.quality_var.get():
-                # WebP初回選択時は高品質を推奨
-                self.quality_var.set("最高品質 (Lossless)")
-            
-            # 高品質スケーリング設定を表示
-            if hasattr(self, 'scaling_frame'):
-                self.scaling_frame.pack(fill=tk.X, pady=(5, 0))
-            
         else:
-            # WebP以外では音声設定を有効化
             self.audio_bitrate_combo.config(state="readonly")
             self.audio_channels_combo.config(state="readonly")
             self.audio_bitrate_label.config(state="normal")
             self.audio_channels_label.config(state="normal")
             self.audio_bitrate_unit_label.config(state="normal")
-            # 音声なしの場合は自動に戻す
             if self.audio_channels_var.get() == "音声なし":
                 self.audio_channels_var.set("自動")
-            
-            # 通常の品質設定に戻す
-            self.quality_combo.config(values=["高 (CRF 15)", "中 (CRF 25)", "低 (CRF 35)"])
-            if "Q" in self.quality_var.get() or "Lossless" in self.quality_var.get():
-                self.quality_var.set("中 (CRF 25)")
-            
-            # 高品質スケーリング設定を非表示
-            if hasattr(self, 'scaling_frame'):
+
+        if hasattr(self, 'scaling_frame'):
+            if webp_selected:
+                self.scaling_frame.pack(fill=tk.X, pady=(5, 0))
+            else:
                 self.scaling_frame.pack_forget()
-            
-        self.on_setting_changed()
+
+    def _is_only_webp(self):
+        """WebPのみが選択されているか確認"""
+        selected = {fmt for fmt, var in self.format_vars.items() if var.get()}
+        return selected == {'WebP'}
 
     def on_bitrate_changed(self, *args):
         """ビットレート選択変更時の処理"""
@@ -449,22 +466,30 @@ class SettingsPanel(ttk.LabelFrame):
             # プリセットデータで設定を更新
             self.size_var.set(preset_data.get('size', '原寸'))
             self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
-            self.format_var.set(preset_data.get('format', 'WebM'))
             self.aspect_var.set(preset_data.get('keep_aspect', True))
-            # トリムモード設定
             self.scaling_mode_var.set(preset_data.get('trim_mode', 'pad'))
-            # WebPプリセット設定
             self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
 
             # ビットレート設定
             bitrate = preset_data.get('bitrate', 1000)
             self.set_bitrate_value(bitrate)
 
-            # 音声設定
+            # FPS設定
+            self.fps_var.set(preset_data.get('fps', '元のまま'))
+
+            # 出力形式（formatsフィールドがあるプリセットのみ反映）
+            # ※ _update_format_ui が音声設定を上書きするため音声設定より先に実行
+            if 'formats' in preset_data:
+                preset_formats = preset_data['formats']
+                for fmt, var in self.format_vars.items():
+                    var.set(fmt in preset_formats)
+                self._update_format_ui()
+
+            # 音声設定（_update_format_ui の後にセットしてプリセット値を保持）
             self.audio_bitrate_var.set(str(preset_data.get('audio_bitrate', '128')))
             self.audio_channels_var.set(preset_data.get('audio_channels', '自動'))
 
-            # サイズとビットレートのUI状態を更新
+            # UIの状態を更新
             self.on_size_changed()
             self.update_bitrate_state()
 
@@ -689,15 +714,20 @@ class SettingsPanel(ttk.LabelFrame):
         else:
             bitrate = self.bitrate_value
 
+        selected_formats = [fmt for fmt, var in self.format_vars.items() if var.get()]
+        if not selected_formats:
+            selected_formats = ['WebM']
+
         return {
             'size': size_setting,
             'quality': quality,
-            'format': self.format_var.get(),
+            'formats': selected_formats,
             'keep_aspect': self.aspect_var.get(),
             'scaling_mode': self.scaling_mode_var.get(),
             'bitrate': bitrate,
             'audio_bitrate': int(self.audio_bitrate_var.get()),
             'audio_channels': self.audio_channels_var.get(),
+            'fps': self.fps_var.get(),
             'output_dir': self.output_dir,
             'webp_preset': self.webp_preset_var.get()
         }
@@ -720,17 +750,18 @@ class SettingsPanel(ttk.LabelFrame):
         try:
             current_settings = self.get_settings()
 
-            # プリセット形式に変換
+            # プリセット形式に変換（デフォルトプリセットと同じキー順序）
             preset_data = {
                 'size': current_settings['size'],
                 'bitrate': current_settings['bitrate'],
                 'quality': self.quality_var.get(),
-                'format': current_settings['format'],
                 'audio_bitrate': str(current_settings['audio_bitrate']),
                 'audio_channels': current_settings['audio_channels'],
                 'keep_aspect': current_settings['keep_aspect'],
                 'trim_mode': current_settings['scaling_mode'],
-                'webp_preset': current_settings['webp_preset']
+                'fps': current_settings['fps'],
+                'formats': current_settings['formats'],
+                'webp_preset': current_settings['webp_preset'],
             }
 
             self.preset_manager.add_user_preset(preset_name, preset_data)
@@ -818,21 +849,26 @@ class SettingsPanel(ttk.LabelFrame):
             # プリセットが存在するかチェック
             preset_data = self.preset_manager.get_preset(last_selected)
             if preset_data:
-                # プリセットを適用（ただし、コールバックは呼ばない）
+                # プリセットを適用（コールバックは呼ばない）
                 self.size_var.set(preset_data.get('size', '原寸'))
                 self.quality_var.set(preset_data.get('quality', '中 (CRF 25)'))
-                self.format_var.set(preset_data.get('format', 'WebM'))
                 self.aspect_var.set(preset_data.get('keep_aspect', True))
-                # トリムモード設定
                 self.scaling_mode_var.set(preset_data.get('trim_mode', 'pad'))
-                # WebPプリセット設定
                 self.webp_preset_var.set(preset_data.get('webp_preset', '汎用'))
                 # ビットレート設定
                 bitrate = preset_data.get('bitrate', 1000)
                 self.set_bitrate_value(bitrate)
-                # 音声設定
+                # FPS設定
+                self.fps_var.set(preset_data.get('fps', '元のまま'))
+                # 出力形式（音声設定より先に処理）
+                if 'formats' in preset_data:
+                    preset_formats = preset_data['formats']
+                    for fmt, var in self.format_vars.items():
+                        var.set(fmt in preset_formats)
+                    self._update_format_ui()
+                # 音声設定（_update_format_ui の後にセットしてプリセット値を保持）
                 self.audio_bitrate_var.set(str(preset_data.get('audio_bitrate', '128')))
                 self.audio_channels_var.set(preset_data.get('audio_channels', '自動'))
-                # サイズとビットレートのUI状態を更新
+                # UIの状態を更新
                 self.on_size_changed()
                 self.update_bitrate_state()

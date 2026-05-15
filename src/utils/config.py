@@ -15,13 +15,15 @@ def detect_execution_environment():
     elif hasattr(sys, '_MEIPASS'):
         return 'exe_onefile'  # PyInstaller onefile
     else:
-        # Python実行環境 - venv or system
         script_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
-        venv_python = os.path.join(script_dir, 'venv', 'Scripts', 'python.exe')
-        if os.path.exists(venv_python):
-            return 'venv'  # venv環境
-        else:
-            return 'system'  # システムPython
+        for venv_name in ['.venv', 'venv']:
+            # Windows
+            if os.path.exists(os.path.join(script_dir, venv_name, 'Scripts', 'python.exe')):
+                return 'venv'
+            # macOS / Linux
+            if os.path.exists(os.path.join(script_dir, venv_name, 'bin', 'python3')):
+                return 'venv'
+        return 'system'
 
 def get_base_directory():
     """アプリケーションのベースディレクトリを取得（環境統一処理）"""
@@ -62,8 +64,9 @@ APP_DIR = get_base_directory()
 # FFmpegのパス設定
 TOOLS_DIR = get_resource_path("tools")
 FFMPEG_DIR = os.path.join(TOOLS_DIR, "ffmpeg")
-FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", "ffmpeg.exe")
-FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", "ffprobe.exe")
+_exe = ".exe" if sys.platform == "win32" else ""
+FFMPEG_EXE = os.path.join(FFMPEG_DIR, "bin", f"ffmpeg{_exe}")
+FFPROBE_EXE = os.path.join(FFMPEG_DIR, "bin", f"ffprobe{_exe}")
 
 # アプリケーションディレクトリ設定
 INPUT_DIR = os.path.join(APP_DIR, "input")

@@ -25,34 +25,34 @@ class InfoPanel(ttk.LabelFrame):
         video_info_frame.pack(fill=tk.X, padx=5, pady=2)
 
         # サイズ情報
-        size_info_frame = ttk.Frame(video_info_frame)
-        size_info_frame.pack(fill=tk.X, pady=1)
+        self.size_info_frame = ttk.Frame(video_info_frame)
+        self.size_info_frame.pack(fill=tk.X, pady=1)
         self.size_info_var = tk.StringVar()
-        ttk.Label(size_info_frame, textvariable=self.size_info_var).pack(anchor="w")
+        ttk.Label(self.size_info_frame, textvariable=self.size_info_var).pack(anchor="w")
 
         # 再生時間情報
-        duration_info_frame = ttk.Frame(video_info_frame)
-        duration_info_frame.pack(fill=tk.X, pady=1)
+        self.duration_info_frame = ttk.Frame(video_info_frame)
+        self.duration_info_frame.pack(fill=tk.X, pady=1)
         self.duration_info_var = tk.StringVar()
-        ttk.Label(duration_info_frame, textvariable=self.duration_info_var).pack(anchor="w")
+        ttk.Label(self.duration_info_frame, textvariable=self.duration_info_var).pack(anchor="w")
 
         # ビットレート情報
-        bitrate_info_frame = ttk.Frame(video_info_frame)
-        bitrate_info_frame.pack(fill=tk.X, pady=1)
+        self.bitrate_info_frame = ttk.Frame(video_info_frame)
+        self.bitrate_info_frame.pack(fill=tk.X, pady=1)
         self.bitrate_info_var = tk.StringVar()
-        ttk.Label(bitrate_info_frame, textvariable=self.bitrate_info_var).pack(anchor="w")
+        ttk.Label(self.bitrate_info_frame, textvariable=self.bitrate_info_var).pack(anchor="w")
 
         # 音声情報
-        audio_info_frame = ttk.Frame(video_info_frame)
-        audio_info_frame.pack(fill=tk.X, pady=1)
+        self.audio_info_frame = ttk.Frame(video_info_frame)
+        self.audio_info_frame.pack(fill=tk.X, pady=1)
         self.audio_info_var = tk.StringVar()
-        ttk.Label(audio_info_frame, textvariable=self.audio_info_var).pack(anchor="w")
+        ttk.Label(self.audio_info_frame, textvariable=self.audio_info_var).pack(anchor="w")
 
         # ファイルサイズ情報
-        file_size_frame = ttk.Frame(video_info_frame)
-        file_size_frame.pack(fill=tk.X, pady=1)
+        self.file_size_frame = ttk.Frame(video_info_frame)
+        self.file_size_frame.pack(fill=tk.X, pady=1)
         self.file_size_var = tk.StringVar()
-        ttk.Label(file_size_frame, textvariable=self.file_size_var).pack(anchor="w")
+        ttk.Label(self.file_size_frame, textvariable=self.file_size_var).pack(anchor="w")
 
         # 区切り線
         ttk.Separator(self, orient='horizontal').pack(fill=tk.X, padx=5, pady=5)
@@ -69,58 +69,70 @@ class InfoPanel(ttk.LabelFrame):
     def display_video_info(self, file_path, video_info):
         """動画情報を表示"""
         try:
-            # ファイル名を表示
             filename = os.path.basename(file_path)
             self.file_name_var.set(f"ファイル: {filename}")
 
-            # サイズ情報
+            # サイズ・FPS・コーデック
             if video_info['width'] > 0 and video_info['height'] > 0:
-                size_text = f"サイズ: {video_info['width']}x{video_info['height']}px"
+                size_text = f"映像: {video_info['width']}x{video_info['height']}px"
+                if video_info.get('fps'):
+                    size_text += f"  {video_info['fps']:.1f}fps"
+                if video_info.get('codec'):
+                    size_text += f"  [{video_info['codec']}]"
+                self.size_info_var.set(size_text)
+                self.size_info_frame.pack(fill=tk.X, pady=1)
             else:
-                size_text = "サイズ: 不明"
-            self.size_info_var.set(size_text)
+                self.size_info_frame.pack_forget()
 
             # 再生時間
             if video_info['duration'] > 0:
                 minutes = int(video_info['duration'] // 60)
                 seconds = int(video_info['duration'] % 60)
-                duration_text = f"再生時間: {minutes}分{seconds}秒"
+                self.duration_info_var.set(f"再生時間: {minutes}分{seconds}秒")
+                self.duration_info_frame.pack(fill=tk.X, pady=1)
             else:
-                duration_text = "再生時間: 不明"
-            self.duration_info_var.set(duration_text)
+                self.duration_info_frame.pack_forget()
 
-            # ビットレート
+            # ビットレート（format-levelから取れるのは総ビットレートなので "総ビットレート" と表示）
             if video_info['bitrate'] > 0:
                 bitrate_mbps = video_info['bitrate'] / 1_000_000
-                bitrate_text = f"映像ビットレート: {bitrate_mbps:.1f}Mbps"
+                self.bitrate_info_var.set(f"ビットレート: {bitrate_mbps:.1f}Mbps")
+                self.bitrate_info_frame.pack(fill=tk.X, pady=1)
             else:
-                bitrate_text = "映像ビットレート: 不明"
-            self.bitrate_info_var.set(bitrate_text)
+                self.bitrate_info_frame.pack_forget()
 
             # 音声情報
-            if video_info['audio_bitrate'] > 0:
-                audio_bitrate_kbps = video_info['audio_bitrate'] / 1000
-                channels_text = f"{video_info['audio_channels']}ch" if video_info['audio_channels'] > 0 else "不明ch"
-                audio_text = f"音声: {audio_bitrate_kbps:.0f}kbps, {channels_text}"
+            if video_info['audio_channels'] > 0:
+                ch = video_info['audio_channels']
+                ch_text = "モノラル" if ch == 1 else ("ステレオ" if ch == 2 else f"{ch}ch")
+                audio_text = f"音声: {ch_text}"
+                if video_info['audio_bitrate'] > 0:
+                    audio_text += f"  {video_info['audio_bitrate'] // 1000}kbps"
+                if video_info['audio_sample_rate'] > 0:
+                    audio_text += f"  {video_info['audio_sample_rate'] // 1000}kHz"
+                self.audio_info_var.set(audio_text)
+                self.audio_info_frame.pack(fill=tk.X, pady=1)
             else:
-                audio_text = "音声: 不明"
-            self.audio_info_var.set(audio_text)
+                self.audio_info_frame.pack_forget()
 
             # ファイルサイズ
             if os.path.exists(file_path):
                 file_size = os.path.getsize(file_path)
-                if file_size < 1024 * 1024:
-                    size_str = f"{file_size / 1024:.1f} KB"
-                elif file_size < 1024 * 1024 * 1024:
-                    size_str = f"{file_size / (1024 * 1024):.1f} MB"
-                else:
-                    size_str = f"{file_size / (1024 * 1024 * 1024):.2f} GB"
-                self.file_size_var.set(f"ファイルサイズ: {size_str}")
+                self.file_size_var.set(f"ファイルサイズ: {self._fmt_size(file_size)}")
+                self.file_size_frame.pack(fill=tk.X, pady=1)
             else:
-                self.file_size_var.set("ファイルサイズ: 不明")
+                self.file_size_frame.pack_forget()
 
         except Exception as e:
             print(f"動画情報表示エラー: {str(e)}")
+
+    @staticmethod
+    def _fmt_size(size_bytes):
+        if size_bytes >= 1024 * 1024 * 1024:
+            return f"{size_bytes / (1024 * 1024 * 1024):.2f} GB"
+        elif size_bytes >= 1024 * 1024:
+            return f"{size_bytes / (1024 * 1024):.1f} MB"
+        return f"{size_bytes / 1024:.1f} KB"
 
 
     def display_processing_file(self, file_path, current_index, total_files, original_size=None):
@@ -194,39 +206,26 @@ class InfoPanel(ttk.LabelFrame):
         """圧縮結果を表示"""
         try:
             total_original = stats['total_original_size']
-            total_output = stats['total_output_size'] 
             processed_files = stats['processed_files']
-            
-            if total_original > 0:
-                # サイズ表示用の関数
-                def format_size(size_bytes):
-                    if size_bytes >= 1024 * 1024 * 1024:
-                        return f"{size_bytes / (1024 * 1024 * 1024):.2f} GB"
-                    elif size_bytes >= 1024 * 1024:
-                        return f"{size_bytes / (1024 * 1024):.1f} MB"
-                    else:
-                        return f"{size_bytes / 1024:.1f} KB"
-                
-                # 圧縮率計算
-                compression_ratio = (total_original - total_output) / total_original * 100
-                average_compression = compression_ratio / processed_files if processed_files > 0 else 0
-                
-                # 結果文字列作成
-                original_str = format_size(total_original)
-                output_str = format_size(total_output)
-                saved_str = format_size(total_original - total_output)
-                
-                result_text = f"処理ファイル数: {processed_files}個\n"
-                result_text += f"元サイズ: {original_str} → 変換後: {output_str}\n"
-                result_text += f"削減: {saved_str} ({compression_ratio:.1f}%)\n"
-                result_text += f"平均圧縮率: {average_compression:.1f}%/ファイル"
-                
-                self.compression_results_var.set(result_text)
-                
-                # UI要素を表示
-                self.compression_results_label.pack(anchor="w", padx=5, pady=(10, 2))
-                self.compression_results_display.pack(anchor="w", padx=10, pady=1)
-                
+            format_stats = stats.get('format_stats', {})
+
+            if total_original <= 0:
+                return
+
+            unique_files = len(stats.get('counted_input_files', set())) or processed_files
+            result_text = f"元ファイル {unique_files}個 / {self._fmt_size(total_original)}\n"
+
+            for fmt, fst in format_stats.items():
+                out_size = fst['output_size']
+                count = fst['file_count']
+                ratio = (total_original - out_size) / total_original * 100
+                ratio_str = f"-{ratio:.1f}%" if ratio >= 0 else f"+{abs(ratio):.1f}%"
+                result_text += f"{fmt} {count}件 → {self._fmt_size(out_size)}  ({ratio_str})\n"
+
+            self.compression_results_var.set(result_text.rstrip())
+            self.compression_results_label.pack(anchor="w", padx=5, pady=(10, 2))
+            self.compression_results_display.pack(anchor="w", padx=10, pady=1)
+
         except Exception as e:
             print(f"圧縮結果表示エラー: {str(e)}")
 
@@ -238,7 +237,10 @@ class InfoPanel(ttk.LabelFrame):
         self.bitrate_info_var.set("")
         self.audio_info_var.set("")
         self.file_size_var.set("")
-        
+        # 情報フレームをすべて再表示状態に戻す
+        for frame in (self.size_info_frame, self.duration_info_frame,
+                      self.bitrate_info_frame, self.audio_info_frame, self.file_size_frame):
+            frame.pack(fill=tk.X, pady=1)
         # 圧縮結果も非表示にする
         self.compression_results_var.set("")
         self.compression_results_label.pack_forget()

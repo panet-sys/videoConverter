@@ -1,77 +1,72 @@
-# ログファイル
+# ===== ランタイム生成ファイル =====
+# ログ
+logs/
 config/logs/
 conversion_log.txt
 
-# バックアップファイル
+# ユーザー個人設定（起動時に自動生成される）
+config/settings.json
+config/user-presets.json
 config/*_backup.json
 config/*_clean.json
 
-# ユーザープリセット（個人設定のため除外）
-config/user-presets.json
+# 入出力ファイル
+input/*
+output/*
+!input/.gitignore
+!output/.gitignore
 
-# 一時ファイル
-*.tmp
-*.temp
-*.log
-
-# Pythonキャッシュ
-__pycache__
-
-# 出力ファイル（オプション - 必要に応じてコメントアウト）
-# output/
-
-# 入力ファイル（オプション - 必要に応じてコメントアウト）
-# input/
-
-# OS固有ファイル
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ビルド関連
-build/
-dist/
+# ===== Python環境 =====
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
 *.egg-info/
 
-# パッケージング関連
+# ===== ビルド成果物 =====
+build/
+dist/
 VideoConverter-v*/
 *.zip
-
-# PyInstaller関連
+*.exe
 *.manifest
 *.spec.bak
-venv/
-.env
 
-# ビルド済みEXE（リリース版以外）
-*.exe
-!dist/VideoConverter.exe
-
-# Python埋め込み版（ポータブル版）
+# Python埋め込み版（ポータブル版セットアップで生成）
 python-portable/
 get-pip.py
 python-embed.zip
 
-# IDE関連
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# FFmpegバイナリ（大きいファイルのため除外推奨）
+# ===== FFmpegバイナリ（サイズが大きいため除外） =====
 tools/ffmpeg/
 tools/*.exe
 tools/*.dll
 tools/doc/
 
-# 動画ファイル
-input/*
-output/*
-
-# 開発用ファイル
-# *.bat.bak
+# ===== 開発用ファイル =====
+test_dnd.py
+2webm.py
 fix-whitespace.ps1
+dev_reset_win.bat
+dev_reset_mac.command
 
-# GitHub用除外（リリース時）
-# MANUAL_SETUP.md
-# DEVELOPER.md
+# ===== IDE / エディタ =====
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ===== AI / ツール =====
+.claude/
+
+# ===== OS固有 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 一時ファイル =====
+*.tmp
+*.temp
+*.log

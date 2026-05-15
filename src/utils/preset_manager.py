@@ -50,15 +50,31 @@ class PresetManager:
             self.default_presets = {}
 
     def load_user_presets(self):
-        """ユーザープリセット設定を読み込み"""
+        """ユーザープリセット設定を読み込み（旧フォーマットは自動マイグレーション）"""
         try:
             if os.path.exists(self.user_presets_file):
                 with open(self.user_presets_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    self.user_presets = data.get('user_presets', {})
-                logger.log(f"ユーザープリセット設定を読み込みました: {len(self.user_presets)}個")
+                raw_presets = data.get('user_presets', {})
+
+                # 旧フォーマット検出：いずれかのプリセットに format フィールドがある、
+                # または fps / formats フィールドが欠けている場合にマイグレーションを実行
+                needs_migration = any(
+                    'format' in p or 'formats' not in p or 'fps' not in p
+                    for p in raw_presets.values()
+                )
+
+                if needs_migration:
+                    self.user_presets = {
+                        name: self._migrate_preset(preset)
+                        for name, preset in raw_presets.items()
+                    }
+                    self.save_user_presets()
+                    logger.log(f"ユーザープリセットを新フォーマットへ移行しました: {len(self.user_presets)}個")
+                else:
+                    self.user_presets = raw_presets
+                    logger.log(f"ユーザープリセット設定を読み込みました: {len(self.user_presets)}個")
             else:
-                # ユーザープリセットが存在しない場合は空で初期化
                 self.user_presets = {}
                 logger.log("ユーザープリセットファイルが見つかりません（正常）")
         except Exception as e:
@@ -121,13 +137,28 @@ class PresetManager:
         if name in self.default_presets:
             raise ValueError(f"デフォルトプリセット名 '{name}' は使用できません")
 
-        preset_data = settings.copy()
-        preset_data['category'] = 'ユーザー'
-        preset_data['description'] = f"ユーザー定義: {name}"
+        # デフォルトプリセットと同じキー順序で構築
+        preset_data: Dict[str, Any] = {
+            'description': f"ユーザー定義: {name}",
+            'size': settings.get('size', '原寸'),
+            'bitrate': settings.get('bitrate', 0),
+            'quality': settings.get('quality', '中 (CRF 25)'),
+            'audio_bitrate': settings.get('audio_bitrate', '128'),
+            'audio_channels': settings.get('audio_channels', '自動'),
+            'keep_aspect': settings.get('keep_aspect', True),
+            'trim_mode': settings.get('trim_mode', 'pad'),
+            'fps': settings.get('fps', '元のまま'),
+        }
 
-        # trim_modeが設定されていない場合はデフォルトで"pad"を設定
-        if 'trim_mode' not in preset_data:
-            preset_data['trim_mode'] = 'pad'
+        # formatsフィールドは存在する場合のみ追加
+        if 'formats' in settings:
+            preset_data['formats'] = settings['formats']
+
+        # webp_presetフィールドは存在する場合のみ追加
+        if 'webp_preset' in settings:
+            preset_data['webp_preset'] = settings['webp_preset']
+
+        preset_data['category'] = 'ユーザー'
 
         self.user_presets[name] = preset_data
         self.save_user_presets()
@@ -161,7 +192,7 @@ class PresetManager:
             raise
 
     def import_presets(self, file_path: str):
-        """プリセットをインポート"""
+        """プリセットをインポート（旧フォーマットは自動マイグレーション）"""
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
@@ -170,8 +201,8 @@ class PresetManager:
             imported_count = 0
 
             for name, preset in imported_presets.items():
-                if name not in self.default_presets:  # デフォルトプリセットと重複しない場合のみ
-                    self.user_presets[name] = preset
+                if name not in self.default_presets:
+                    self.user_presets[name] = self._migrate_preset(preset)
                     imported_count += 1
 
             if imported_count > 0:
@@ -184,9 +215,38 @@ class PresetManager:
             logger.log(f"プリセットのインポートに失敗: {str(e)}", "ERROR")
             raise
 
+    @staticmethod
+    def _migrate_preset(preset: Dict[str, Any]) -> Dict[str, Any]:
+        """旧フォーマットのプリセットを現行フォーマットに変換"""
+        migrated = dict(preset)
+
+        # format (文字列・小文字) → formats (リスト・大文字)
+        fmt_map = {'webm': 'WebM', 'mp4': 'MP4', 'webp': 'WebP', 'hls': 'HLS'}
+        if 'format' in migrated:
+            if 'formats' not in migrated:
+                old_fmt = migrated['format'].lower()
+                migrated['formats'] = [fmt_map.get(old_fmt, 'WebM')]
+            del migrated['format']
+
+        # fps フィールドがなければデフォルト値を補完
+        if 'fps' not in migrated:
+            migrated['fps'] = '元のまま'
+
+        # quality の正規化（短縮形 → フルラベル）
+        quality_map = {
+            '高': '高 (CRF 15)',
+            '中': '中 (CRF 25)',
+            '低': '低 (CRF 35)',
+            'Lossless': '最高品質 (Lossless)',
+        }
+        if migrated.get('quality') in quality_map:
+            migrated['quality'] = quality_map[migrated['quality']]
+
+        return migrated
+
     def validate_preset(self, preset: Dict[str, Any]) -> bool:
         """プリセット設定の妥当性を検証"""
-        required_fields = ['size', 'bitrate', 'quality', 'format', 'audio_bitrate', 'audio_channels']
+        required_fields = ['size', 'bitrate', 'quality', 'audio_bitrate', 'audio_channels']
 
         for field in required_fields:
             if field not in preset:
@@ -194,9 +254,6 @@ class PresetManager:
 
         # 値の範囲チェック
         if not isinstance(preset['bitrate'], int) or preset['bitrate'] < 0 or preset['bitrate'] > 10000:
-            return False
-
-        if preset['format'] not in ['WebM', 'MP4', 'WebP', 'HLS']:
             return False
 
         # trim_modeの妥当性チェック（オプション）

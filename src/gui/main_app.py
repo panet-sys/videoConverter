@@ -29,6 +29,8 @@ class MainApplication:
         self.selected_file_index = None  # 単体モード用の選択ファイルインデックス
         self.current_video_info = None
         self.batch_conversion_settings = None  # バッチ処理用固定設定
+        self.conversion_queue = []  # (input_file, format) タプルのキュー
+        self.current_queue_index = 0
         
         # 圧縮結果集計用
         self.conversion_stats = {
@@ -263,11 +265,33 @@ class MainApplication:
 
         # バッチモードかどうかを確認
         is_batch_mode = self.progress_panel.get_batch_mode()
-        
+
         # 単体モードで選択されたファイルがない場合
         if not is_batch_mode and self.selected_file_index is None:
             messagebox.showwarning("警告", "単体モードではファイルを選択してください")
             return
+
+        # 変換開始時点の設定を保存（バッチ処理中の変更を防ぐ）
+        self.batch_conversion_settings = self.settings_panel.get_settings()
+        selected_formats = self.batch_conversion_settings.get('formats', [])
+
+        if not selected_formats:
+            messagebox.showwarning("警告", "出力形式を1つ以上選択してください")
+            return
+
+        # 変換対象ファイルを決定
+        if is_batch_mode:
+            target_files = self.files_to_convert.copy()
+        else:
+            if self.selected_file_index is not None and 0 <= self.selected_file_index < len(self.files_to_convert):
+                target_files = [self.files_to_convert[self.selected_file_index]]
+            else:
+                messagebox.showerror("エラー", "選択されたファイルが無効です")
+                return
+
+        # (ファイル, フォーマット) のキューを構築
+        self.conversion_queue = [(f, fmt) for f in target_files for fmt in selected_formats]
+        self.current_queue_index = 0
 
         # UIの状態を変更
         self.progress_panel.start_conversion()
@@ -275,53 +299,43 @@ class MainApplication:
         # 圧縮統計をリセット
         self.conversion_stats = {
             'total_original_size': 0,
-            'total_output_size': 0,
-            'processed_files': 0
+            'processed_files': 0,
+            'counted_input_files': set(),
+            'format_stats': {}  # format → {'output_size': int, 'file_count': int}
         }
 
-        # 変換対象ファイルを決定
-        if is_batch_mode:
-            # バッチモード: 全ファイルを変換
-            self.current_conversion_files = self.files_to_convert.copy()
-        else:
-            # 単体モード: 選択されたファイルのみを変換
-            if self.selected_file_index is not None and 0 <= self.selected_file_index < len(self.files_to_convert):
-                self.current_conversion_files = [self.files_to_convert[self.selected_file_index]]
-            else:
-                messagebox.showerror("エラー", "選択されたファイルが無効です")
-                return
+        total = len(self.conversion_queue)
+        self.add_log(f"変換開始: {len(target_files)}ファイル × {len(selected_formats)}形式 = {total}件")
 
-        # 変換開始時点の設定を保存（バッチ処理中の変更を防ぐ）
-        self.batch_conversion_settings = self.settings_panel.get_settings()
-        self.add_log(f"バッチ処理開始: {len(self.current_conversion_files)}ファイル、設定を固定しました")
-        
-        # 変換処理を開始
-        self.current_file_index = 0
-        self.convert_next_file()
+        self.convert_next_in_queue()
 
-    def convert_next_file(self):
-        """次のファイルを変換"""
-        if self.current_file_index >= len(self.current_conversion_files):
-            # すべてのファイルの変換が完了
+    def convert_next_in_queue(self):
+        """キューの次の変換を実行"""
+        if self.current_queue_index >= len(self.conversion_queue):
             self.progress_panel.complete_conversion()
-            self.add_log("すべてのファイルの変換が完了しました")
-            # バッチ処理設定をクリア
+            self.add_log("すべての変換が完了しました")
             self.batch_conversion_settings = None
-            # 圧縮結果を表示
             self.show_compression_results()
             return
 
-        input_file = self.current_conversion_files[self.current_file_index]
-        # バッチ処理中は変換開始時点の設定を使用
+        input_file, output_format = self.conversion_queue[self.current_queue_index]
         settings = self.batch_conversion_settings
-        
+        total = len(self.conversion_queue)
+        queue_pos = self.current_queue_index + 1
+
+        # ステータス更新
+        fname = os.path.basename(input_file)
+        status_text = f"[{queue_pos}/{total}] {fname} → {output_format}"
+        self.progress_panel.set_conversion_status(status_text)
+        self.add_log(f"変換 {queue_pos}/{total}: {fname} → {output_format}")
+
         # 現在処理中のファイル情報を表示
         try:
             original_size = os.path.getsize(input_file) if os.path.exists(input_file) else None
             self.info_panel.display_processing_file(
-                input_file, 
-                self.current_file_index, 
-                len(self.current_conversion_files),
+                input_file,
+                self.current_queue_index,
+                total,
                 original_size
             )
         except Exception as e:
@@ -329,17 +343,8 @@ class MainApplication:
 
         # 出力ファイル名を生成
         base_name = os.path.splitext(os.path.basename(input_file))[0]
-        output_format_lower = settings['format'].lower()
-        if output_format_lower == "webm":
-            extension = ".webm"
-        elif output_format_lower == "mp4":
-            extension = ".mp4"
-        elif output_format_lower == "webp":
-            extension = ".webp"
-        elif output_format_lower == "hls":
-            extension = ".m3u8"
-        else:
-            extension = ".out"
+        ext_map = {'webm': '.webm', 'mp4': '.mp4', 'webp': '.webp', 'hls': '.m3u8'}
+        extension = ext_map.get(output_format.lower(), '.out')
         output_file = os.path.join(settings['output_dir'], f"{base_name}{extension}")
 
         # 変換開始
@@ -349,11 +354,12 @@ class MainApplication:
             bitrate=settings['bitrate'],
             quality=settings['quality'],
             keep_aspect=settings['keep_aspect'],
-            output_format=settings['format'],
+            output_format=output_format,
             audio_bitrate=settings['audio_bitrate'],
             audio_channels=settings['audio_channels'],
             scaling_mode=settings['scaling_mode'],
             webp_preset=settings['webp_preset'],
+            fps=settings.get('fps', '元のまま'),
             progress_callback=self.on_progress_update,
             completion_callback=self.on_conversion_complete
         )
@@ -366,45 +372,64 @@ class MainApplication:
         """変換完了時の処理"""
         if success:
             self.add_log(f"変換完了: {output_file}")
-            
+
             # ファイルサイズを集計
             try:
-                input_file = self.current_conversion_files[self.current_file_index]
-                original_size = os.path.getsize(input_file)
-                output_size = os.path.getsize(output_file) if os.path.exists(output_file) else 0
-                
-                self.conversion_stats['total_original_size'] += original_size
-                self.conversion_stats['total_output_size'] += output_size
+                input_file, output_format = self.conversion_queue[self.current_queue_index]
+
+                # HLSは .m3u8 + セグメント .ts ファイルの合算
+                if output_format.upper() == 'HLS' and output_file:
+                    out_dir = os.path.dirname(output_file)
+                    base = os.path.splitext(os.path.basename(output_file))[0]
+                    output_size = os.path.getsize(output_file) if os.path.exists(output_file) else 0
+                    if os.path.exists(out_dir):
+                        for f in os.listdir(out_dir):
+                            if f.startswith(base + '_') and f.endswith('.ts'):
+                                output_size += os.path.getsize(os.path.join(out_dir, f))
+                else:
+                    output_size = os.path.getsize(output_file) if os.path.exists(output_file) else 0
+
+                # 同一入力ファイルのサイズは1回だけ加算（複数フォーマット出力時の重複防止）
+                if input_file not in self.conversion_stats['counted_input_files']:
+                    original_size = os.path.getsize(input_file) if os.path.exists(input_file) else 0
+                    self.conversion_stats['total_original_size'] += original_size
+                    self.conversion_stats['counted_input_files'].add(input_file)
+
+                # フォーマット別に集計
+                fmt_key = output_format.upper()
+                if fmt_key not in self.conversion_stats['format_stats']:
+                    self.conversion_stats['format_stats'][fmt_key] = {'output_size': 0, 'file_count': 0}
+                self.conversion_stats['format_stats'][fmt_key]['output_size'] += output_size
+                self.conversion_stats['format_stats'][fmt_key]['file_count'] += 1
+
                 self.conversion_stats['processed_files'] += 1
-                
-                # 個別ファイル変換完了情報を表示
+
+                # 個別変換完了情報を表示
                 self.info_panel.display_conversion_complete(
-                    input_file, output_file, 
-                    self.current_file_index, 
-                    len(self.current_conversion_files)
+                    input_file, output_file,
+                    self.current_queue_index,
+                    len(self.conversion_queue)
                 )
-                
+
             except Exception as e:
                 self.add_log(f"ファイルサイズ集計エラー: {str(e)}", "WARNING")
-            
-            # 次のファイルに進む
-            self.current_file_index += 1
-            # 短い間隔で次のファイル処理表示が見られるよう少し待つ
-            self.root.after(1000, self.convert_next_file)
+
+            # 次のキューアイテムへ
+            self.current_queue_index += 1
+            self.root.after(1000, self.convert_next_in_queue)
         else:
             self.add_log(f"変換エラー: {message}", "ERROR")
-            # バッチ処理設定をクリア
             self.batch_conversion_settings = None
             self.progress_panel.complete_conversion()
 
     def cancel_conversion(self):
         """変換キャンセル"""
         from ..converter.video_converter import VideoConverter
-        
+
         VideoConverter.cancel_conversion()
         self.add_log("変換をキャンセルしました")
-        # バッチ処理設定をクリア
         self.batch_conversion_settings = None
+        self.conversion_queue = []
         self.progress_panel.complete_conversion()
 
     def show_compression_results(self):

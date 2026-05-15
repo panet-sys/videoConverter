@@ -37,7 +37,7 @@ class VideoConverter:
     @staticmethod
     def convert_video(input_file, output_file, size="原寸", bitrate=0, quality="中", keep_aspect=True,
                       output_format="webm", audio_bitrate=128, audio_channels="自動",
-                      scaling_mode="pad", webp_preset="汎用", progress_callback=None, completion_callback=None):
+                      scaling_mode="pad", webp_preset="汎用", fps=None, progress_callback=None, completion_callback=None):
         """動画をWebM/MP4/HLS形式に変換"""
         def run_conversion():
             try:
@@ -53,7 +53,7 @@ class VideoConverter:
                 logger.log_conversion(f"変換開始: {input_file} -> {output_file}")
                 logger.log_conversion(f" サイズ: {size}, ビットレート: {bitrate}kbps, 品質: {quality}, "
                                       f"アスペクト比維持: {keep_aspect}, 出力形式: {output_format}, "
-                                      f"音声: {audio_bitrate}kbps({audio_channels})")
+                                      f"音声: {audio_bitrate}kbps({audio_channels}), FPS: {fps}")
 
                 # 動画情報を取得
                 video_info = FFmpegManager.get_video_info(input_file)
@@ -71,7 +71,7 @@ class VideoConverter:
                 # 変換コマンドを構築
                 command = VideoConverter._build_ffmpeg_command(
                     input_file, output_file, size, bitrate, quality, keep_aspect,
-                    output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info, webp_preset
+                    output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info, webp_preset, fps
                 )
 
                 logger.log_conversion(f"FFmpegコマンド: {command}")
@@ -283,7 +283,7 @@ class VideoConverter:
 
     @staticmethod
     def _build_ffmpeg_command(input_file, output_file, size, bitrate, quality, keep_aspect,
-                              output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info=None, webp_preset="汎用"):
+                              output_format, audio_bitrate, audio_channels, scaling_mode, video_info, color_info=None, webp_preset="汎用", fps=None):
         """FFmpegコマンドを構築"""
         # パス形式を統一（スラッシュで統一）
         input_file = input_file.replace('\\', '/')
@@ -338,15 +338,29 @@ class VideoConverter:
                     video_filters.append(f"scale={width}:{height}:{scale_flags}")
                     logger.log_conversion(f"標準: 最適化されたダイレクトスケール適用（{width}x{height}、フィルタ:{scale_flags}）")
 
+        # FPS削減フィルター（ソースFPSより低い値を指定した場合のみ適用）
+        if fps and fps != "元のまま":
+            fps_num = int(fps.replace("fps", ""))
+            source_fps = video_info.get('fps') if video_info else None
+            if source_fps is None or fps_num < source_fps:
+                video_filters.append(f"fps={fps_num}")
+                if source_fps:
+                    logger.log_conversion(f"FPS削減: {source_fps:.2f}fps → {fps_num}fps")
+            else:
+                logger.log_conversion(f"FPS維持: ソース({source_fps:.2f}fps) ≤ 指定({fps_num}fps) のためスキップ")
+
         if video_filters:
             command_parts.extend(["-vf", ",".join(video_filters)])
 
         # 映像エンコード設定
         if output_format.lower() == "webm":
             command_parts.extend(["-c:v", "libvpx-vp9"])
-            crf_values = {"高": "15", "中": "25", "低": "35"}
-            crf = crf_values.get(quality, "25")
-            command_parts.extend(["-crf", crf])
+            if quality == "Lossless":
+                command_parts.extend(["-lossless", "1"])
+            else:
+                crf_values = {"高": "15", "中": "25", "低": "35"}
+                crf = crf_values.get(quality, "25")
+                command_parts.extend(["-crf", crf])
             command_parts.extend(["-c:a", "libopus"])
             
             # WebMメタデータオプション追加（フレーム幅・高をプロパティに含める）
@@ -358,9 +372,12 @@ class VideoConverter:
                 logger.log_conversion("WebM: 解像度情報が取得できませんでした")
         elif output_format.lower() == "mp4":
             command_parts.extend(["-c:v", "libx264"])
-            crf_values = {"高": "18", "中": "23", "低": "28"}
-            crf = crf_values.get(quality, "23")
-            command_parts.extend(["-crf", crf])
+            if quality == "Lossless":
+                command_parts.extend(["-crf", "0"])
+            else:
+                crf_values = {"高": "18", "中": "23", "低": "28"}
+                crf = crf_values.get(quality, "23")
+                command_parts.extend(["-crf", crf])
             command_parts.extend(["-c:a", "aac"])
         elif output_format.lower() == "webp":
             command_parts.extend(["-c:v", "libwebp_anim"])
@@ -453,9 +470,12 @@ class VideoConverter:
                 logger.log_conversion(f"WebP: カラースペース保持 - {color_info['color_space']}/{color_info['color_primaries']}/{color_info['color_transfer']}")
         elif output_format.lower() == "hls":
             command_parts.extend(["-c:v", "libx264"])
-            crf_values = {"高": "18", "中": "23", "低": "28"}
-            crf = crf_values.get(quality, "23")
-            command_parts.extend(["-crf", crf])
+            if quality == "Lossless":
+                command_parts.extend(["-crf", "0"])
+            else:
+                crf_values = {"高": "18", "中": "23", "低": "28"}
+                crf = crf_values.get(quality, "23")
+                command_parts.extend(["-crf", crf])
             command_parts.extend(["-c:a", "aac"])
             command_parts.extend(["-f", "hls"])
             command_parts.extend(["-hls_time", "10"])
