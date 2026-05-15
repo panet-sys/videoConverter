@@ -1,0 +1,11 @@
+# Windows batch files must use CRLF
+*.bat text eol=crlf
+
+# Shell scripts must use LF
+*.sh text eol=lf
+*.command text eol=lf
+
+# Python / JSON / Markdown — auto
+*.py text=auto
+*.json text=auto
+*.md text=auto
