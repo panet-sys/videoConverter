@@ -1,0 +1,119 @@
+{
+  "version": "1.2",
+  "default_presets": {
+    "YouTube用": {
+      "description": "YouTube向け (1280x720, 2000kbps, 高品質)",
+      "size": "1280x720",
+      "bitrate": 2000,
+      "quality": "高 (CRF 15)",
+      "audio_bitrate": "192",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "配信"
+    },
+    "720p 高品質": {
+      "description": "1280x720, 1500kbps, 高品質",
+      "size": "1280x720",
+      "bitrate": 1500,
+      "quality": "高 (CRF 15)",
+      "audio_bitrate": "160",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "高品質"
+    },
+    "720p 標準": {
+      "description": "1280x720, 1000kbps, 中品質",
+      "size": "1280x720",
+      "bitrate": 1000,
+      "quality": "中 (CRF 25)",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    },
+    "720p 軽量": {
+      "description": "1280x720, 750kbps, 中品質 (Web配信向け)",
+      "size": "1280x720",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "audio_bitrate": "96",
+      "audio_channels": "モノラル",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    },
+    "480p 標準": {
+      "description": "854x480, 750kbps, 中品質",
+      "size": "854x480",
+      "bitrate": 750,
+      "quality": "中 (CRF 25)",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    },
+    "480p 軽量": {
+      "description": "854x480, 500kbps, 低品質",
+      "size": "854x480",
+      "bitrate": 500,
+      "quality": "低 (CRF 35)",
+      "audio_bitrate": "96",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "軽量"
+    },
+    "360p 低品質": {
+      "description": "640x360, 500kbps, 低品質",
+      "size": "640x360",
+      "bitrate": 500,
+      "quality": "低 (CRF 35)",
+      "audio_bitrate": "96",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "軽量"
+    },
+    "360p モバイル": {
+      "description": "640x360, 400kbps, 低品質 (モバイル向け)",
+      "size": "640x360",
+      "bitrate": 400,
+      "quality": "低 (CRF 35)",
+      "audio_bitrate": "64",
+      "audio_channels": "モノラル",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "モバイル"
+    },
+    "原寸 高品質": {
+      "description": "原寸, 自動ビットレート, 高品質",
+      "size": "原寸",
+      "bitrate": 0,
+      "quality": "高 (CRF 15)",
+      "audio_bitrate": "192",
+      "audio_channels": "ステレオ",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "高品質"
+    },
+    "原寸 標準": {
+      "description": "原寸, 自動ビットレート, 中品質",
+      "size": "原寸",
+      "bitrate": 0,
+      "quality": "中 (CRF 25)",
+      "audio_bitrate": "128",
+      "audio_channels": "自動",
+      "keep_aspect": true,
+      "trim_mode": "pad",
+      "category": "標準"
+    }
+  },
+  "metadata": {
+    "created": "2025-08-05",
+    "description": "動画変換ツール デフォルトプリセット設定ファイル"
+  }
+}

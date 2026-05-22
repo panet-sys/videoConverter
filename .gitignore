@@ -1,0 +1,79 @@
+# ===== ランタイム生成ファイル =====
+# ログ
+logs/
+config/logs/
+conversion_log.txt
+
+# ユーザー個人設定（起動時に自動生成される）
+config/settings.json
+config/user-presets.json
+config/*_backup.json
+config/*_clean.json
+
+# 入出力ファイル
+input/*
+output/*
+!input/.gitignore
+!output/.gitignore
+
+# ===== Python環境 =====
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# ===== ビルド成果物 =====
+build/
+dist/
+VideoConverter-v*/
+*.zip
+*.exe
+*.manifest
+*.spec.bak
+
+# Python埋め込み版（ポータブル版セットアップで生成）
+python-portable/
+get-pip.py
+python-embed.zip
+
+# ===== FFmpegバイナリ（サイズが大きいため除外） =====
+tools/ffmpeg/
+tools/*.exe
+tools/*.dll
+tools/doc/
+
+# ===== 開発用ファイル =====
+test_dnd.py
+2webm.py
+fix-whitespace.ps1
+dev_reset_win.bat
+dev_reset_mac.command
+
+# ===== ランチャービルド（ビルド済みexeはGitHub Releaseで配布）=====
+# launcher_win.py / launcher_win.spec は private repo で追跡・Actions でビルド
+build_launcher_win.bat
+BUILD_GUIDE.md
+DEVELOPER.md
+MANUAL_SETUP.md
+
+# ===== IDE / エディタ =====
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ===== AI / ツール =====
+.claude/
+
+# ===== OS固有 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 一時ファイル =====
+*.tmp
+*.temp
+*.log
